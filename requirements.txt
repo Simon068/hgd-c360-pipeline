@@ -1,0 +1,7 @@
+# --- Segment 1.2-1.5: Generator (Script 1, Script 2) ---
+oracledb==26.2.0          # Oracle driver for Python (thin mode, no Oracle Client needed)
+python-dotenv==1.2.4      # read config from .env
+faker==40.69.0            # fake names, addresses, phone numbers (vi_VN locale)
+
+# --- Segment 1.6: Full Load ---
+pyspark==3.5.10           # same Spark 3.5 line as the team; needs Java 17 + ojdbc11.jar

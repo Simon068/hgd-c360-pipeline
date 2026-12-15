@@ -1,0 +1,36 @@
+# Bi mat & moi truong
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Du lieu sinh ra / file nang (khong day len Git)
+data/
+*.csv
+*.parquet
+*.dmp
+*.log
+spark-warehouse/
+metastore_db/
+checkpoint/
+
+# Driver JDBC (tai ve local)
+*.jar
+
+# Airflow
+airflow/logs/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Tai lieu noi bo (de bai) - khong dua len repo public
+Yeucau_DataPipeline_HGD_C360_4Tuan.md
