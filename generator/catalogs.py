@@ -23,15 +23,15 @@ TINH_FIXTURE = [
 # (MA_DBHC, MA_CHA, TEN, MA_DBHC_SN)
 XA_FIXTURE = [
     ("00004", "01TTT", "Phường giả lập 00004", "00013;00004;00019"),  # De L193: xa gop
-    ("00007", "01TTT", "Phường giả lập 00007", "00025;00028"),  # De L286: 00028 mo ho, cung tinh
+    ("00007", "01TTT", "Phường giả lập 00007", "00025;00028"),  # De L285: 00028 mo ho, cung tinh
     ("00010", "01TTT", "Phường giả lập 00010", "00028;00031"),
     ("12457", "33TTT", "Xã giả lập 12457", "12457;12460"),  # De L193: vi du 12457
-    ("12466", "33TTT", "Xã giả lập 12466", "12466;12470"),  # De L286: 12470 mo ho, khac tinh
+    ("12466", "33TTT", "Xã giả lập 12466", "12466;12470"),  # De L285: 12470 mo ho, khac tinh
     ("26740", "79TTT", "Phường giả lập 26740", "26740;12470"),
     ("14800", "38TTT", "Phường giả lập 14800", "14800"),
 ]
 
-# De L283: Phan 2 phai co "View loc danh muc dang hieu luc" -> can dong het hieu luc
+# De L282: Phan 2 phai co "View loc danh muc dang hieu luc" -> can dong het hieu luc
 INACTIVE = [
     ("34TTT", None, "Tỉnh Thái Bình (cũ)", "34"),
     ("00013", "01TTT", "Phường giả lập 00013 (cũ)", "00013"),

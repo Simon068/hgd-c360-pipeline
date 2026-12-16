@@ -1,0 +1,28 @@
+# Kế hoạch 4 tuần
+
+`[x]` xong · `[~]` đang làm · `[ ]` chưa làm
+
+## Tuần 1 – Khảo sát, thiết kế, sinh dữ liệu giả lập, đồng bộ Nguồn → Mirror
+- [x] Khảo sát cấu trúc 4 bảng nguồn và quy tắc dữ liệu
+- [~] Viết Basic Design và Detail Design cho toàn bộ luồng, liệt kê vấn đề chưa rõ vào QA
+- [x] Viết script sinh dữ liệu giả lập ban đầu, cài dữ liệu bẩn theo Phần 1
+- [ ] Viết script đẩy biến động dữ liệu nguồn
+- [ ] Thiết kế bảng Mirror, code job Full Load
+- [ ] Cấu hình Kafka + Debezium (Source / Sink) để đồng bộ CDC
+
+## Tuần 2 – Chuẩn hóa dữ liệu & đồng bộ Near Real-time (Mirror → C360)
+- [ ] Thiết kế View danh mục, 2 bảng Map (`C360_MAP_DBHC_TINH` / `_XA`), bảng `C360_THONG_TIN_CA_NHAN`, các bảng Queue, Sync Control, Sync Log
+- [ ] Viết logic chuẩn hóa dùng chung: khử trùng, lọc nghiệp vụ, map Tỉnh / Xã, làm sạch ngày sinh / SĐT / CCCD, gán `DQ_FLAGS`
+- [ ] Job Full Load và Trigger + Procedure cập nhật Near Real-time mỗi phút
+- [ ] Chạy script biến động để test CDC → Near Real-time C360: thêm mới, sửa, đổi `MA_CD`, xóa, chuyển trạng thái không hợp lệ
+
+## Tuần 3 – Đối soát, Dashboard BI, REST API
+- [ ] Job đối soát tự động giữa 3 tầng (Nguồn ↔ Mirror ↔ C360) và thống kê kết quả chuẩn hóa
+- [ ] Bảng tổng hợp / view báo cáo và 3 nhóm Dashboard BI
+- [ ] Index trên C360, REST API tra cứu (4 API + X-API-Key + Audit Log)
+
+## Tuần 4 – Airflow, kiểm thử toàn trình, nghiệm thu
+- [ ] Đưa các job lên Airflow DAG (lịch chạy, tham số, retry)
+- [ ] Kiểm thử toàn trình: seed → Full Load → CDC & Near Real-time → biến động → kiểm tra Mirror, C360, BI, API
+- [ ] Đối soát trước và sau khi đẩy biến động
+- [ ] Hoàn thiện tài liệu, báo cáo kết quả test, nghiệm thu

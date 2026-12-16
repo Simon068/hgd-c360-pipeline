@@ -107,7 +107,8 @@ def dirty_ngay_sinh(rng, row):
     elif kind == "year_month":
         row["NGAY_SINH"] = rng.choice([y * 10000 + m * 100, y * 100 + m])  # 19950800 / 199508
     elif kind == "invalid":
-        row["NGAY_SINH"] = rng.choice([y * 10000 + 230, y * 10000 + 431, 17500101])
+        row["NGAY_SINH"] = rng.choice([y * 10000 + 230, y * 10000 + 431, 17500101,
+                                        config.NGAY_SINH_FUTURE])
     elif kind == "null":
         row["NGAY_SINH"] = None
     if kind != "full":
@@ -183,7 +184,7 @@ def dirty_all(rng, rows, lookups, quoc_tich_rows):
         dirty_name(rng, row)
 
 def dup_so_dinh_danh(rng, rows):
-    """SUY RA TU De L303: mot so cong dan mang CCCD cua nguoi khac (2 MA_CD, 1 so dinh danh).
+    """SUY RA TU De L335: mot so cong dan mang CCCD cua nguoi khac (2 MA_CD, 1 so dinh danh).
 
     Chi lay nguoi co 1 dong, dong do khong bi loc va co CCCD 12 so, de ca nay chac chan len C360.
     """

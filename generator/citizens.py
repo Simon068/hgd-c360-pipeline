@@ -52,8 +52,9 @@ def _birthday(rng):
     return d.year * 10000 + d.month * 100 + d.day
 
 
-def make_person(rng, fake, idx, lookups):
-    tinh, xa = rng.choice(lookups["current_xa"])
+def make_person(rng, fake, idx, lookups, home=None):
+    """home = (MA_HO_GD, tinh, xa, dia_chi) cua ho; None = nguoi nay lap ho moi."""
+    tinh, xa = (home[1], home[2]) if home else rng.choice(lookups["current_xa"])
     tinh_lh, xa_lh = (tinh, xa) if rng.random() < 0.8 else rng.choice(lookups["current_xa"])
     tinh_ks, xa_ks = rng.choice(lookups["current_xa"])
 
@@ -80,7 +81,7 @@ def make_person(rng, fake, idx, lookups):
         "MA_TINH": tinh, "MA_XA": xa,
         "MA_TINH_LH": tinh_lh, "MA_XA_LH": xa_lh,
         "MA_TINH_KS": tinh_ks, "MA_XA_KS": xa_ks,
-        "DIA_CHI": fake.street_address(),
+        "DIA_CHI": home[3] if home else fake.street_address(),
         "ISCHU_HO": "1", "QH_CHU_HO": "01",
         "TYPEID": None,
         "TRANG_THAI_DUYET": rng.choices([None, 0, 2], weights=[60, 30, 10])[0],
@@ -91,7 +92,25 @@ def make_person(rng, fake, idx, lookups):
 
 
 def make_people(rng, fake, n, lookups):
-    return [make_person(rng, fake, i + 1, lookups) for i in range(n)]
+    """De L25 + L268: nhieu nguoi chung 1 MA_HO_GD, moi ho dung 1 chu ho.
+
+    So nguoi/ho lay deu trong config.HO_SIZE_RANGE (GIA DINH, De khong cho so lieu).
+    Thanh vien dung chung dia chi thuong tru cua chu ho (truoc khi bi lam ban).
+    """
+    people, ho = [], 0
+    while len(people) < n:
+        ho += 1
+        size = min(rng.randint(*config.HO_SIZE_RANGE), n - len(people))
+        head = make_person(rng, fake, len(people) + 1, lookups)
+        head["MA_HO_GD"] = f"HGD{ho:09d}"
+        people.append(head)
+        home = (head["MA_HO_GD"], head["MA_TINH"], head["MA_XA"], head["DIA_CHI"])
+        for _ in range(size - 1):
+            p = make_person(rng, fake, len(people) + 1, lookups, home)
+            p["MA_HO_GD"] = home[0]
+            p["ISCHU_HO"], p["QH_CHU_HO"] = "0", rng.choice(["02", "03", "04"])
+            people.append(p)
+    return people
 
 
 def _n_at_least_one(rate, total):
@@ -124,18 +143,23 @@ def duplicate_households(rng, people, lookups):
     floor = datetime(2015, 1, 2)
 
     rows = list(people)
-    next_ho = len(people) + 1
+    heads = [p for p in people if p["ISCHU_HO"] == "1"]
     for p in dup_people:
+        used = {p["MA_HO_GD"]}
         group = [p]
         n_extra = rng.choice([1, 2])                     # them 1-2 dong -> 2-3 dong (De L224)
         offsets = sorted(rng.sample(range(1, 901), n_extra))   # so ngay lui, khac nhau
         for i, days in enumerate(offsets):
             extra = dict(p, _tags=set())
-            extra["MA_HO_GD"] = f"HGD{next_ho:09d}"
-            next_ho += 1
+            host = rng.choice(heads)                     # nhap vao 1 ho khac da co chu ho
+            while host["MA_HO_GD"] in used:
+                host = rng.choice(heads)
+            used.add(host["MA_HO_GD"])                   # (MA_CD, MA_HO_GD) khong trung (De L25)
+            extra["MA_HO_GD"] = host["MA_HO_GD"]
             extra["ID"] = _uuid(rng)
             extra["ISCHU_HO"], extra["QH_CHU_HO"] = "0", rng.choice(["02", "03", "04"])
-            extra["MA_TINH"], extra["MA_XA"] = rng.choice(lookups["current_xa"])
+            extra["MA_TINH"], extra["MA_XA"] = host["MA_TINH"], host["MA_XA"]
+            extra["DIA_CHI"] = host["DIA_CHI"]
             # De L224: MODIFY_DATE khac nhau. Dong nhan ban luon cu hon dong goc;
             # neu cham moc 2015-01-02 thi lui them i gio de cac dong van khac nhau.
             md = p["MODIFY_DATE"] - timedelta(days=days)

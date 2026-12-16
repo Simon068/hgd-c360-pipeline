@@ -26,6 +26,20 @@ PROMPT == 2. So cong dan (MA_CD khac nhau)
 SELECT COUNT(DISTINCT ma_cd) so_cong_dan FROM vss_ho_gd_nhankhau;
 
 PROMPT
+PROMPT == 2b. Khoa (MA_CD, MA_HO_GD) va ho gia dinh (De L25, L261, L268)
+PROMPT    cap_trung PHAI = 0; ho_nhieu_nguoi PHAI > 0; ho_khong_1_chu_ho PHAI = 0
+SELECT 'cap_trung' ca, COUNT(*) so_dong FROM (
+  SELECT ma_cd, ma_ho_gd FROM vss_ho_gd_nhankhau
+  GROUP BY ma_cd, ma_ho_gd HAVING COUNT(*) > 1)
+UNION ALL SELECT 'so_ho', COUNT(DISTINCT ma_ho_gd) FROM vss_ho_gd_nhankhau
+UNION ALL SELECT 'ho_nhieu_nguoi', COUNT(*) FROM (
+  SELECT ma_ho_gd FROM vss_ho_gd_nhankhau
+  GROUP BY ma_ho_gd HAVING COUNT(DISTINCT ma_cd) > 1)
+UNION ALL SELECT 'ho_khong_1_chu_ho', COUNT(*) FROM (
+  SELECT ma_ho_gd FROM vss_ho_gd_nhankhau
+  GROUP BY ma_ho_gd HAVING SUM(CASE WHEN ischu_ho = '1' THEN 1 ELSE 0 END) <> 1);
+
+PROMPT
 PROMPT == 3. Trang thai nghiep vu (so dong)
 PROMPT    filter_duyet o day = filter_duyet + dup_newest_invalid cua seed.py
 PROMPT    dup_newest_invalid o day >= tag (co them dong filter_duyet tinh co = 1)
@@ -44,8 +58,8 @@ UNION ALL SELECT 'filter_typeid', COUNT(*) FROM r WHERE typeid IN ('GT', 'GM', '
 UNION ALL SELECT 'filter_duyet', COUNT(*) FROM r WHERE trang_thai_duyet IN (1, 3, 4);
 
 PROMPT
-PROMPT == 3b. Tung gia tri TYPEID / TRANG_THAI_DUYET De liet ke (De L21-31, moi dong phai > 0)
-PROMPT    loai = bi loc (L250) / giu: hop le. TM, TD la ma GIA DINH (QA)
+PROMPT == 3b. Tung gia tri TYPEID / TRANG_THAI_DUYET De liet ke (De L27-37, moi dong phai > 0)
+PROMPT    loai = bi loc (L279) / giu: hop le. TM, TD la ma GIA DINH (QA)
 COLUMN gia_tri FORMAT A8
 COLUMN loai FORMAT A6
 WITH vd AS (
@@ -176,6 +190,7 @@ PROMPT
 PROMPT == 6. Ngay sinh
 PROMPT    full = 8 so, dung lich, nam 1900-2025
 PROMPT    year_only o day = ngay_sinh_year_only + dup_older_year_only cua seed.py
+PROMPT    invalid gom ca 17500101 (moc duoi) va 20400101 (tuong lai, De L292)
 SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) pct FROM (
   SELECT CASE
            WHEN ngay_sinh IS NULL THEN 'null'
@@ -189,6 +204,11 @@ SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) p
          END ca
   FROM vss_ho_gd_nhankhau)
 GROUP BY ca ORDER BY ca;
+
+PROMPT
+PROMPT == 6b. Ngay sinh ngoai khoang 2 dau (De L243, L292, moi dong phai > 0)
+SELECT 'moc_duoi_17500101' ca, COUNT(*) so_dong FROM vss_ho_gd_nhankhau WHERE ngay_sinh = 17500101
+UNION ALL SELECT 'tuong_lai_20400101', COUNT(*) FROM vss_ho_gd_nhankhau WHERE ngay_sinh = 20400101;
 
 PROMPT
 PROMPT == 7. Giay to (CCCD / CMND)
@@ -205,7 +225,7 @@ SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) p
 GROUP BY ca ORDER BY ca;
 
 PROMPT
-PROMPT == 7b. So dinh danh dung chung >= 2 MA_CD (De L303, API 409)
+PROMPT == 7b. So dinh danh dung chung >= 2 MA_CD (De L335, API 409)
 PROMPT    so_nhom >= dup_so_dinh_danh cua seed.py (co the them vai ca trung ngau nhien)
 SELECT COUNT(*) so_nhom FROM (
   SELECT so_cccd FROM vss_ho_gd_nhankhau
@@ -257,7 +277,7 @@ GROUP BY CASE WHEN ho_ten <> TRIM(REGEXP_REPLACE(ho_ten, ' {2,}', ' '))
 ORDER BY 1;
 
 PROMPT
-PROMPT == 12. Danh muc: dong het hieu luc, De L283 (mong doi 34TTT, 00013)
+PROMPT == 12. Danh muc: dong het hieu luc, De L282 (mong doi 34TTT, 00013)
 SELECT ma_dbhc, ten, tinh_trang, ngay_het_hieu_luc FROM vss_dm_dbhc WHERE tinh_trang <> '1';
 
 PROMPT
