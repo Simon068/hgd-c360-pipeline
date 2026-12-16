@@ -91,22 +91,23 @@ def make_person(rng, fake, idx, lookups, home=None):
     }
 
 
-def make_people(rng, fake, n, lookups):
+def make_people(rng, fake, n, lookups, start_idx=1, start_ho=1):
     """De L25 + L268: nhieu nguoi chung 1 MA_HO_GD, moi ho dung 1 chu ho.
 
     So nguoi/ho lay deu trong config.HO_SIZE_RANGE (GIA DINH, De khong cho so lieu).
     Thanh vien dung chung dia chi thuong tru cua chu ho (truoc khi bi lam ban).
+    start_idx, start_ho: so thu tu MA_CD / MA_HO_GD dau tien (Script 2 noi tiep sau ma lon nhat).
     """
-    people, ho = [], 0
+    people, ho = [], start_ho - 1
     while len(people) < n:
         ho += 1
         size = min(rng.randint(*config.HO_SIZE_RANGE), n - len(people))
-        head = make_person(rng, fake, len(people) + 1, lookups)
+        head = make_person(rng, fake, start_idx + len(people), lookups)
         head["MA_HO_GD"] = f"HGD{ho:09d}"
         people.append(head)
         home = (head["MA_HO_GD"], head["MA_TINH"], head["MA_XA"], head["DIA_CHI"])
         for _ in range(size - 1):
-            p = make_person(rng, fake, len(people) + 1, lookups, home)
+            p = make_person(rng, fake, start_idx + len(people), lookups, home)
             p["MA_HO_GD"] = home[0]
             p["ISCHU_HO"], p["QH_CHU_HO"] = "0", rng.choice(["02", "03", "04"])
             people.append(p)
