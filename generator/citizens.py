@@ -1,0 +1,180 @@
+"""Sinh nguoi "sach", nhan ban trung ho, gan trang thai nghiep vu.
+
+Moi dong la mot dict theo ten cot cua VSS_HO_GD_NHANKHAU. Khoa bat dau bang "_"
+(vd "_tags") chi dung noi bo de thong ke, khong ghi xuong DB.
+Quy uoc gia lap: GIOI_TINH '1' = nam, '0' = nu.
+"""
+import unicodedata
+import uuid
+from datetime import datetime, timedelta
+
+from generator import config
+
+PERSON_COLUMNS = [
+    "MA_CD", "MA_HO_GD", "ID", "HO_TEN", "HO_TEN_UNSIGNED", "GIOI_TINH", "NGAY_SINH",
+    "QUOC_TICH", "DM_DAN_TOC_ID", "IS_ALIVE", "SO_CCCD", "SO_CMTND", "PHONE_NUMBER",
+    "MA_TINH", "MA_XA", "MA_TINH_LH", "MA_XA_LH", "MA_TINH_KS", "MA_XA_KS", "DIA_CHI",
+    "ISCHU_HO", "QH_CHU_HO", "TYPEID", "TRANG_THAI_DUYET", "CREATED_DATE", "MODIFY_DATE",
+]
+
+DAN_TOC_WEIGHTS = {11: 70, 1: 15, 12: 3, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 1, 8: 1}
+
+HO = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ", "Đặng", "Bùi", "Đỗ"]
+DEM = {"1": ["Văn", "Hữu", "Đức", "Minh", "Quang", "Thành"],
+       "0": ["Thị", "Ngọc", "Thu", "Thanh", "Phương", "Kim"]}
+TEN = {"1": ["An", "Bình", "Cường", "Dũng", "Hải", "Hùng", "Khoa", "Long", "Nam", "Tuấn"],
+       "0": ["Anh", "Chi", "Hà", "Hằng", "Hoa", "Lan", "Linh", "Mai", "Ngân", "Trang"]}
+
+
+def make_name(rng, gender):
+    """Ho + dem + ten, vd 'Nguyễn Văn An'."""
+    return f"{rng.choice(HO)} {rng.choice(DEM[gender])} {rng.choice(TEN[gender])}"
+
+
+def unsigned_upper(text):
+    """'Nguyễn Văn Ân' -> 'NGUYEN VAN AN'."""
+    text = text.replace("đ", "d").replace("Đ", "D")
+    text = unicodedata.normalize("NFD", text)
+    return "".join(c for c in text if unicodedata.category(c) != "Mn").upper()
+
+
+def _uuid(rng):
+    return str(uuid.UUID(int=rng.getrandbits(128)))
+
+
+def _random_date(rng, start, end):
+    return start + timedelta(seconds=rng.randint(0, int((end - start).total_seconds())))
+
+
+def _birthday(rng):
+    lo, hi = config.BIRTH_YEAR_RANGE
+    d = _random_date(rng, datetime(lo, 1, 1), datetime(hi, 12, 31))
+    return d.year * 10000 + d.month * 100 + d.day
+
+
+def make_person(rng, fake, idx, lookups):
+    tinh, xa = rng.choice(lookups["current_xa"])
+    tinh_lh, xa_lh = (tinh, xa) if rng.random() < 0.8 else rng.choice(lookups["current_xa"])
+    tinh_ks, xa_ks = rng.choice(lookups["current_xa"])
+
+    gender = rng.choice(["1", "0"])
+    name = make_name(rng, gender)
+    ngay_sinh = _birthday(rng)
+    yy = (ngay_sinh // 10000) % 100
+    created = _random_date(rng, datetime(2015, 1, 1), datetime(2024, 12, 31))
+
+    return {
+        "MA_CD": f"01{idx:08d}",                     # 10 so, duy nhat
+        "MA_HO_GD": f"HGD{idx:09d}",
+        "ID": _uuid(rng),
+        "HO_TEN": name,
+        "HO_TEN_UNSIGNED": unsigned_upper(name),
+        "GIOI_TINH": gender,
+        "NGAY_SINH": ngay_sinh,
+        "QUOC_TICH": "VN",
+        "DM_DAN_TOC_ID": rng.choices(list(DAN_TOC_WEIGHTS), weights=DAN_TOC_WEIGHTS.values())[0],
+        "IS_ALIVE": "0" if rng.random() < 0.02 else "1",   # De L325: BI phan bo theo IS_ALIVE
+        "SO_CCCD": f"0{tinh[:2]}{gender}{yy:02d}{rng.randint(0, 999999):06d}",
+        "SO_CMTND": f"{rng.randint(100000000, 999999999)}" if rng.random() < 0.5 else None,
+        "PHONE_NUMBER": f"09{rng.randint(0, 99999999):08d}",
+        "MA_TINH": tinh, "MA_XA": xa,
+        "MA_TINH_LH": tinh_lh, "MA_XA_LH": xa_lh,
+        "MA_TINH_KS": tinh_ks, "MA_XA_KS": xa_ks,
+        "DIA_CHI": fake.street_address(),
+        "ISCHU_HO": "1", "QH_CHU_HO": "01",
+        "TYPEID": None,
+        "TRANG_THAI_DUYET": rng.choices([None, 0, 2], weights=[60, 30, 10])[0],
+        "CREATED_DATE": created,
+        "MODIFY_DATE": _random_date(rng, created, datetime(2026, 12, 1)),
+        "_tags": set(),
+    }
+
+
+def make_people(rng, fake, n, lookups):
+    return [make_person(rng, fake, i + 1, lookups) for i in range(n)]
+
+
+def _n_at_least_one(rate, total):
+    return max(1, round(rate * total)) if total else 0
+
+
+def degrade_older_row(rng, row):
+    """Dong ho cu hon kem day du hon dong moi nhat (thieu CCCD va/hoac chi co nam sinh).
+
+    De Phan 3 kiem tra C360 lay dung "dia chi, SO_CCCD, ngay sinh" cua dong MODIFY_DATE moi nhat:
+    cac dong phai khac nhau thi phep kiem tra moi co y nghia. Luon doi it nhat 1 truong.
+    """
+    no_cccd = rng.random() < config.DUP_OLDER_DEGRADE_RATE
+    year_only = rng.random() < config.DUP_OLDER_DEGRADE_RATE
+    if not (no_cccd or year_only):
+        no_cccd, year_only = rng.choice([(True, False), (False, True)])
+    if no_cccd:
+        row["SO_CCCD"] = None
+        row["_tags"].add("dup_older_no_cccd")
+    if year_only:
+        row["NGAY_SINH"] = (row["NGAY_SINH"] // 10000) * 10000
+        row["_tags"].add("dup_older_year_only")
+
+
+def duplicate_households(rng, people, lookups):
+    """Mot phan nguoi co 2-3 dong o cac ho khac nhau. Tra ve danh sach dong."""
+    dup_people = rng.sample(people, _n_at_least_one(config.DUP_PERSON_RATE, len(people)))
+    n_newest_bad = _n_at_least_one(config.DUP_NEWEST_INVALID_RATE, len(dup_people))
+    bad_set = {p["MA_CD"] for p in dup_people[:n_newest_bad]}
+    floor = datetime(2015, 1, 2)
+
+    rows = list(people)
+    next_ho = len(people) + 1
+    for p in dup_people:
+        group = [p]
+        n_extra = rng.choice([1, 2])                     # them 1-2 dong -> 2-3 dong (De L224)
+        offsets = sorted(rng.sample(range(1, 901), n_extra))   # so ngay lui, khac nhau
+        for i, days in enumerate(offsets):
+            extra = dict(p, _tags=set())
+            extra["MA_HO_GD"] = f"HGD{next_ho:09d}"
+            next_ho += 1
+            extra["ID"] = _uuid(rng)
+            extra["ISCHU_HO"], extra["QH_CHU_HO"] = "0", rng.choice(["02", "03", "04"])
+            extra["MA_TINH"], extra["MA_XA"] = rng.choice(lookups["current_xa"])
+            # De L224: MODIFY_DATE khac nhau. Dong nhan ban luon cu hon dong goc;
+            # neu cham moc 2015-01-02 thi lui them i gio de cac dong van khac nhau.
+            md = p["MODIFY_DATE"] - timedelta(days=days)
+            if md < floor:
+                md = floor - timedelta(hours=i + 1)
+            extra["MODIFY_DATE"] = md
+            extra["CREATED_DATE"] = _random_date(rng, datetime(2015, 1, 1) - timedelta(days=1),
+                                                 extra["MODIFY_DATE"])
+            group.append(extra)
+            rows.append(extra)
+
+        for r in group[1:]:                              # dong nhan ban luon cu hon dong goc
+            degrade_older_row(rng, r)
+
+        for r in group:
+            r["_tags"].add("dup_household")
+        if p["MA_CD"] in bad_set:
+            newest = max(group, key=lambda r: (r["MODIFY_DATE"], r["CREATED_DATE"], r["ID"]))
+            newest["TRANG_THAI_DUYET"] = 1
+            newest["_tags"].add("dup_newest_invalid")
+    return rows
+
+
+def apply_business_status(rng, rows):
+    """2-3% dong bi loc: nua TYPEID G*, nua TRANG_THAI_DUYET 1/3/4."""
+    candidates = [r for r in rows if "dup_newest_invalid" not in r["_tags"]]
+    picked = rng.sample(candidates, _n_at_least_one(config.FILTER_ROW_RATE, len(rows)))
+    half = len(picked) // 2
+    for r in picked[:half]:
+        r["TYPEID"] = rng.choice(["GT", "GM", "GG", "GK"])
+        r["_tags"].add("filter_typeid")
+        if r["TYPEID"] == "GT":                      # THEM NGOAI DE (da duyet): giam tu -> da mat
+            r["IS_ALIVE"] = "0"
+    for r in picked[half:]:
+        r["TRANG_THAI_DUYET"] = rng.choice([1, 3, 4])
+        r["_tags"].add("filter_duyet")
+
+    # De L27: dong hop le co the mang ma tang/thay doi (khong bat dau bang G)
+    for r in rows:
+        if r["TYPEID"] is None and rng.random() < config.TYPEID_VALID_RATE:
+            r["TYPEID"] = rng.choice(config.TYPEID_VALID_CODES)
+            r["_tags"].add("typeid_valid_code")
