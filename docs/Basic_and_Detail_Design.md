@@ -170,9 +170,4 @@ Tiêu chí đạt: mọi ca > 0, không có dòng `khac`, số dòng từng ca k
 
 Kết quả 16/12, `--persons 1000 --seed 42`: 1.074 dòng / 1.000 `MA_CD`, **khớp 100%** ở cả 13 phần.
 
-## 10. Câu hỏi đưa vào QA
-- Tỷ lệ dữ liệu bẩn mục 6 có cần theo con số cụ thể nào không (Đề chỉ chốt lọc 2–3%)?
-- Có cần ca xã cũ bị tách sang 2 xã **khác tỉnh** không?
-- Khoảng năm sinh hợp lý (đề xuất 1900 → năm hiện tại)?
-- Dòng có `MA_HO_GD` NULL: có cần cài không, xử lý thế nào ở Mirror?
-- `97TTT`, `98TTT` có trong danh mục nhưng chưa có xã nên không công dân nào thuộc 2 mã này. Có cần thêm không?
+
