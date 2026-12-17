@@ -20,7 +20,8 @@ services:
       interval: 15s
       timeout: 10s
       retries: 40
-    mem_limit: 3g
+    # SGA 1,5 GB + PGA toi da 2 GB = 3,5 GB, chua tinh tien trinh. 3 GB lam container bi kill (exit 137).
+    mem_limit: 4g
 
   kafka:
     profiles: ["cdc"]
@@ -44,12 +45,18 @@ services:
 
   connect:
     profiles: ["cdc"]
-    # Debezium Connect 2.7 co san Oracle source + JDBC sink connector.
-    # Driver Oracle (ojdbc11.jar) KHONG di kem image -> them o S2 (Dockerfile rieng hoac mount vao /kafka/libs).
-    image: quay.io/debezium/connect:2.7
+    # Debezium Connect co san Oracle source + JDBC sink connector.
+    # Dung 3.x: Debezium ho tro Oracle 23ai tu dong 3.x (2.7 khong ho tro); DB dang chay la 26ai Free 23.26.
+    # Ghim ban .Final de chay lai cho cung ket qua.
+    image: quay.io/debezium/connect:3.7.1.Final
     container_name: connect
     depends_on: [kafka]
     ports: ["8083:8083"]
+    # Driver Oracle KHONG di kem image: mount vao thu muc plugin cua tung connector
+    # (moi plugin co classloader rieng, dat o /kafka/libs chung thi connector khong thay).
+    volumes:
+      - ../jars/ojdbc11.jar:/kafka/connect/debezium-connector-oracle/ojdbc11.jar:ro
+      - ../jars/ojdbc11.jar:/kafka/connect/debezium-connector-jdbc/ojdbc11.jar:ro
     environment:
       BOOTSTRAP_SERVERS: kafka:29092
       GROUP_ID: dhub-connect
@@ -57,6 +64,20 @@ services:
       OFFSET_STORAGE_TOPIC: _connect_offsets
       STATUS_STORAGE_TOPIC: _connect_status
       HEAP_OPTS: "-Xms512m -Xmx1g"
+      # Connector JSON viet "${env:DBZ_PASSWORD}" thay vi mat khau that (De L374):
+      # worker doc gia tri tu bien moi truong cua container luc chay.
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      DBZ_USER: ${DBZ_USER:?Dat DBZ_USER trong docker/.env}
+      DBZ_PASSWORD: ${DBZ_PASSWORD:?Dat DBZ_PASSWORD trong docker/.env}
+      DST_USER: ${DST_USER:?Dat DST_USER trong docker/.env}
+      DST_PASSWORD: ${DST_PASSWORD:?Dat DST_PASSWORD trong docker/.env}
+      # Dia chi DB / Kafka ben trong Docker network, connector JSON doc qua ${env:...}
+      CONNECT_DB_HOST: ${CONNECT_DB_HOST:?Dat CONNECT_DB_HOST trong docker/.env}
+      CONNECT_DB_PORT: ${CONNECT_DB_PORT:?Dat CONNECT_DB_PORT trong docker/.env}
+      ORACLE_CDB: ${ORACLE_CDB:?Dat ORACLE_CDB trong docker/.env}
+      ORACLE_PDB: ${ORACLE_PDB:?Dat ORACLE_PDB trong docker/.env}
+      KAFKA_BOOTSTRAP_INTERNAL: ${KAFKA_BOOTSTRAP_INTERNAL:?Dat KAFKA_BOOTSTRAP_INTERNAL trong docker/.env}
     mem_limit: 1536m
 
   kafka-ui:
