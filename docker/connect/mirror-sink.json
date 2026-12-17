@@ -1,0 +1,20 @@
+{
+  "name": "mirror-sink",
+  "config": {
+    "connector.class": "io.debezium.connector.jdbc.JdbcSinkConnector",
+    "tasks.max": "1",
+    "topics": "vss.VSS.VSS_HO_GD_NHANKHAU",
+
+    "connection.url": "jdbc:oracle:thin:@//${env:CONNECT_DB_HOST}:${env:CONNECT_DB_PORT}/${env:ORACLE_PDB}",
+    "connection.username": "${env:DST_USER}",
+    "connection.password": "${env:DST_PASSWORD}",
+
+    "collection.name.format": "MIR_VSS_HO_GD_NHANKHAU",
+    "insert.mode": "upsert",
+    "delete.enabled": "true",
+    "primary.key.mode": "record_key",
+    "primary.key.fields": "MA_CD,MA_HO_GD",
+    "schema.evolution": "none",
+    "quote.identifiers": "false"
+  }
+}

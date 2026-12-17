@@ -1,0 +1,24 @@
+{
+  "name": "vss-source",
+  "config": {
+    "connector.class": "io.debezium.connector.oracle.OracleConnector",
+    "tasks.max": "1",
+
+    "database.hostname": "${env:CONNECT_DB_HOST}",
+    "database.port": "${env:CONNECT_DB_PORT}",
+    "database.user": "${env:DBZ_USER}",
+    "database.password": "${env:DBZ_PASSWORD}",
+    "database.dbname": "${env:ORACLE_CDB}",
+    "database.pdb.name": "${env:ORACLE_PDB}",
+
+    "topic.prefix": "vss",
+    "table.include.list": "VSS.VSS_HO_GD_NHANKHAU",
+    "message.key.columns": "VSS.VSS_HO_GD_NHANKHAU:MA_CD,MA_HO_GD",
+
+    "snapshot.mode": "no_data",
+
+    "schema.history.internal.kafka.bootstrap.servers": "${env:KAFKA_BOOTSTRAP_INTERNAL}",
+    "schema.history.internal.kafka.topic": "_schema_history_vss",
+    "schema.history.internal.store.only.captured.tables.ddl": "true"
+  }
+}
