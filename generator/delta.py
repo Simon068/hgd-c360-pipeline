@@ -28,7 +28,11 @@ OUT_DIR = Path(__file__).resolve().parents[1] / "data"
 
 # Cot doc len de chon dong dich (khong doc ca 111 cot)
 PICK_COLS = ["MA_CD", "MA_HO_GD", "TYPEID", "TRANG_THAI_DUYET", "MODIFY_DATE",
-             "CREATED_DATE", "ID", "SO_CCCD", "SO_CMTND", "MA_XA", "NGAY_SINH"]
+             "CREATED_DATE", "ID", "SO_CCCD", "SO_CMTND", "MA_XA", "MA_XA_LH", "MA_XA_KS",
+             "NGAY_SINH"]
+
+# Ma xa khong map duoc (cung tap gia tri voi anomalies.dirty_address kind="invalid")
+BAD_XA = (None, "00000", "99999")
 
 # Thu tu chay. Ten kich ban = cot "kich_ban" trong file ket qua.
 SCENARIOS = [
@@ -76,7 +80,11 @@ def load_state(conn):
         dbhc = cur.fetchall()
         cur.execute("SELECT ID, MA, TEN FROM VSS.VSS_DM_QUOC_TICH")
         quoc_tich = cur.fetchall()
-    return rows, dbhc, quoc_tich
+        # Moc thoi gian lay tu DB (cung dong ho voi SYSDATE trong apply()),
+        # khong dung gio may Python: lech mui gio se lam dong "moi hon" thanh cu hon (De L253).
+        cur.execute("SELECT SYSDATE FROM dual")
+        db_now = cur.fetchone()[0]
+    return rows, dbhc, quoc_tich, db_now
 
 
 def next_numbers(rows):
@@ -124,10 +132,16 @@ def plan(rng, rows, lookups, n):
         add("update_add_cccd", "update", r, {"SO_CCCD": cccd}, "go co KHONG_SO_DINH_DANH")
 
     # L255: ma xa sai -> dung (dong thoi sua MA_TINH cho khop xa)
-    bad_xa = [x for x in single_valid if x["MA_XA"] is None or x["MA_XA"] in ("00000", "99999")]
+    # Khong loc bo nguoi co xa LH/KS cung sai: giu du lieu nhu thuc te,
+    # chi ghi ky vong dung voi tung nguoi (co xa nhom LH/KS van con neu nhom do van sai).
+    bad_xa = [x for x in single_valid if x["MA_XA"] in BAD_XA]
     for r in take(bad_xa, n):
         tinh, xa = rng.choice(lookups["current_xa"])
-        add("update_fix_xa", "update", r, {"MA_TINH": tinh, "MA_XA": xa}, "go co XA_KHONG_MAP")
+        con_sai = [c for c in ("MA_XA_LH", "MA_XA_KS") if r[c] in BAD_XA]
+        mong_doi = "go co XA_KHONG_MAP nhom thuong tru"
+        if con_sai:
+            mong_doi += f"; {'+'.join(con_sai)} van sai -> co xa nhom do van con"
+        add("update_fix_xa", "update", r, {"MA_TINH": tinh, "MA_XA": xa}, mong_doi)
 
     # L255: ngay sinh sai -> dung
     for r in take([x for x in single_valid if is_bad_ngay_sinh(x["NGAY_SINH"])], n):
@@ -166,12 +180,14 @@ def plan(rng, rows, lookups, n):
     return actions
 
 
-def new_batch(rng, fake, n_persons, lookups, quoc_tich, start_cd, start_ho):
-    """L253: lo cong dan moi, dung lai logic Script 1 (co ca du lieu ban, ca bi loc)."""
+def new_batch(rng, fake, n_persons, lookups, quoc_tich, start_cd, start_ho, now):
+    """L253: lo cong dan moi, dung lai logic Script 1 (co ca du lieu ban, ca bi loc).
+
+    now: SYSDATE cua DB (xem load_state), khong dung gio may Python.
+    """
     people = citizens.make_people(rng, fake, n_persons, lookups, start_cd, start_ho)
     citizens.apply_business_status(rng, people)
     anomalies.dirty_all(rng, people, lookups, quoc_tich)
-    now = datetime.now().replace(microsecond=0)
     for p in people:
         p["CREATED_DATE"] = p["MODIFY_DATE"] = now
     return people
@@ -309,13 +325,14 @@ def main():
 
     t0 = time.time()
     with db.connect("src") as conn:
-        rows, dbhc, quoc_tich = load_state(conn)
+        rows, dbhc, quoc_tich, db_now = load_state(conn)
         lookups = catalogs.address_lookups(dbhc)
         next_cd, next_ho = next_numbers(rows)
         actions = [a for a in plan(rng, rows, lookups, args.n) if a["kich_ban"] in only]
         people = []
         if "insert_new_batch" in only and args.new_persons > 0:
-            people = new_batch(rng, fake, args.new_persons, lookups, quoc_tich, next_cd, next_ho)
+            people = new_batch(rng, fake, args.new_persons, lookups, quoc_tich, next_cd, next_ho,
+                               db_now)
             next_cd += len(people)
             next_ho = max(int(p["MA_HO_GD"][3:]) for p in people) + 1
         print(f"Doc nguon: {len(rows)} dong | seed={seed} | lap ke hoach: {time.time() - t0:.1f}s")
