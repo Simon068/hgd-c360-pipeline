@@ -12,6 +12,8 @@ services:
     ports: ["1521:1521"]
     environment:
       ORACLE_PASSWORD: ${ORACLE_PASSWORD:?Dat ORACLE_PASSWORD trong docker/.env}
+      # SYSDATE / SYSTIMESTAMP theo gio Viet Nam (sat may chu that). Doi gia tri nay can dung lai container.
+      TZ: Asia/Ho_Chi_Minh
     volumes:
       - oracle-data:/opt/oracle/oradata
       - ../sql:/opt/sql:ro
