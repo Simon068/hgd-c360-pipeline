@@ -1,6 +1,6 @@
 """Sinh 3 bang danh muc: dia ban, dan toc, quoc tich.
 
-Danh muc dia ban = fixture co dinh (moi dong phuc vu mot ca kiem thu, xem B1.4.1)
+Danh muc dia ban = fixture co dinh (moi dong phuc vu mot ca kiem thu, xem docs/Basic_and_Detail_Design.md, Buoc 2)
 + xa sinh them cho du so luong. Ma xa la gia lap.
 """
 from datetime import datetime

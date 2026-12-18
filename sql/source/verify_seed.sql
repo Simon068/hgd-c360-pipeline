@@ -188,7 +188,7 @@ SELECT nhom, ca, COUNT(*) so_dong FROM c GROUP BY nhom, ca ORDER BY nhom, ca;
 
 PROMPT
 PROMPT == 6. Ngay sinh
-PROMPT    full = 8 so, dung lich, nam 1900-2025
+PROMPT    full = 8 so, dung lich, nam 1900-2026 (QA #1)
 PROMPT    year_only o day = ngay_sinh_year_only + dup_older_year_only cua seed.py
 PROMPT    invalid gom ca 17500101 (moc duoi) va 20400101 (tuong lai, De L292)
 SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) pct FROM (
@@ -198,7 +198,7 @@ SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) p
              OR (ngay_sinh >= 10000000 AND MOD(ngay_sinh, 10000) = 0) THEN 'year_only'
            WHEN ngay_sinh BETWEEN 100000 AND 999999
              OR (ngay_sinh >= 10000000 AND MOD(ngay_sinh, 100) = 0) THEN 'year_month'
-           WHEN ngay_sinh BETWEEN 19000101 AND 20251231
+           WHEN ngay_sinh BETWEEN 19000101 AND 20261231
              AND VALIDATE_CONVERSION(TO_CHAR(ngay_sinh) AS DATE, 'YYYYMMDD') = 1 THEN 'full'
            ELSE 'invalid'
          END ca

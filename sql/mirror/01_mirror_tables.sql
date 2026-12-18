@@ -2,7 +2,7 @@
 -- Chay 1 lan bang user DHUB:
 --   docker exec -it oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/mirror/01_mirror_tables.sql
 --
--- Quyet dinh thiet ke (giai thich chi tiet: docs/Basic_and_Detail_Design.md, muc B3):
+-- Quyet dinh thiet ke (giai thich chi tiet: docs/Basic_and_Detail_Design.md, Buoc 3):
 --   * Cot giu nguyen 100% nhu nguon (ten, kieu, thu tu) de Full Load va CDC Sink map theo ten cot.
 --   * Bang phang, KHONG partition theo MA_TINH nhu nguon.
 --   * Unique Index (MA_CD, MA_HO_GD) KHONG tao o day: job Full Load xoa index truoc khi nap

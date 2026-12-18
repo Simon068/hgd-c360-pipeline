@@ -6,13 +6,15 @@
 - [x] Khảo sát cấu trúc 4 bảng nguồn và quy tắc dữ liệu
 - [~] Viết Basic Design và Detail Design cho toàn bộ luồng, liệt kê vấn đề chưa rõ vào QA
 - [x] Viết script sinh dữ liệu giả lập ban đầu, cài dữ liệu bẩn theo Phần 1
-- [ ] Viết script đẩy biến động dữ liệu nguồn
-- [ ] Thiết kế bảng Mirror, code job Full Load
-- [ ] Cấu hình Kafka + Debezium (Source / Sink) để đồng bộ CDC
+- [x] Viết script đẩy biến động dữ liệu nguồn
+- [x] Thiết kế bảng Mirror, code job Full Load
+- [x] Cấu hình Kafka + Debezium (Source / Sink) để đồng bộ CDC
 
 ## Tuần 2 – Chuẩn hóa dữ liệu & đồng bộ Near Real-time (Mirror → C360)
-- [ ] Thiết kế View danh mục, 2 bảng Map (`C360_MAP_DBHC_TINH` / `_XA`), bảng `C360_THONG_TIN_CA_NHAN`, các bảng Queue, Sync Control, Sync Log
-- [ ] Viết logic chuẩn hóa dùng chung: khử trùng, lọc nghiệp vụ, map Tỉnh / Xã, làm sạch ngày sinh / SĐT / CCCD, gán `DQ_FLAGS`
+- [~] Thiết kế View danh mục, 2 bảng Map (`C360_MAP_DBHC_TINH` / `_XA`), bảng `C360_THONG_TIN_CA_NHAN`, các bảng Queue, Sync Control, Sync Log
+  - Xong (18/12): view danh mục, 2 bảng Map + procedure làm mới, bảng C360. Còn: Queue, Sync Control, Sync Log (làm cùng trigger + procedure Near Real-time)
+- [~] Viết logic chuẩn hóa dùng chung: khử trùng, lọc nghiệp vụ, map Tỉnh / Xã, làm sạch ngày sinh / SĐT / CCCD, gán `DQ_FLAGS`
+  - Xong (18/12): lọc nghiệp vụ + khử trùng (view `V_C360_NHANKHAU_HOP_LE`, đối soát L379 khớp). Còn: view chuẩn hóa
 - [ ] Job Full Load và Trigger + Procedure cập nhật Near Real-time mỗi phút
 - [ ] Chạy script biến động để test CDC → Near Real-time C360: thêm mới, sửa, đổi `MA_CD`, xóa, chuyển trạng thái không hợp lệ
 

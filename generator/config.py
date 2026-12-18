@@ -1,6 +1,6 @@
 """Tham so va ty le du lieu ban cho Script 1.
 
-Xem docs/Basic_and_Detail_Design.md, muc B1.6. Doi ty le o day, khong sua trong code xu ly.
+Xem docs/Basic_and_Detail_Design.md, Buoc 2. Doi ty le o day, khong sua trong code xu ly.
 """
 
 # --- Tham so mac dinh (seed.py cho phep ghi de qua dong lenh) ---

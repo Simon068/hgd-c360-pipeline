@@ -65,7 +65,7 @@ def is_bad_ngay_sinh(v):
         datetime.strptime(str(v), "%Y%m%d")
     except ValueError:
         return True
-    return not 19000101 <= v <= 20251231
+    return not 19000101 <= v <= 20261231          # QA #1: 1900-2026
 
 
 def has_id12(r):

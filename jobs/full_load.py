@@ -5,11 +5,11 @@ Chay tu thu muc goc repo (can Java 17 + jars/ojdbc11.jar):
     python -m jobs.full_load --num-partitions 8 --fetchsize 10000 --batchsize 10000
     python -m jobs.full_load --tables VSS_DM_DBHC,VSS_DM_DANTOC     # chi nap mot so bang
 
-Cac buoc (xem docs/Basic_and_Detail_Design.md, muc B3):
+Cac buoc (xem docs/Basic_and_Detail_Design.md, Buoc 3):
   1. Lay SCN hien tai cua nguon (X); moi lan doc deu "AS OF SCN X" -> cac luong doc song song
      cung thay 1 ban chup (De L269). Thu tu van hanh: tao Debezium Source TRUOC (doc tu SCN S),
      chay job nay SAU (X >= S), tao Sink cuoi cung -> thay doi trong [S, X] duoc phat lai
-     bang upsert/delete theo khoa nen khong mat, khong trung (docs, muc B4).
+     bang upsert/delete theo khoa nen khong mat, khong trung (docs, Buoc 4).
   2. Xoa Unique Index cua bang Mirror chinh, TRUNCATE cac bang Mirror (chay lai khong nhan doi, L264).
   3. Doc JDBC song song theo MA_CD (L263), ghi thang sang Mirror, khong .cache()/.repartition().
   4. Tao lai Unique Index (MA_CD, MA_HO_GD) sau khi nap (L261).
