@@ -11,11 +11,14 @@
 - [x] Cấu hình Kafka + Debezium (Source / Sink) để đồng bộ CDC
 
 ## Tuần 2 – Chuẩn hóa dữ liệu & đồng bộ Near Real-time (Mirror → C360)
-- [~] Thiết kế View danh mục, 2 bảng Map (`C360_MAP_DBHC_TINH` / `_XA`), bảng `C360_THONG_TIN_CA_NHAN`, các bảng Queue, Sync Control, Sync Log
-  - Xong (18/12): view danh mục, 2 bảng Map + procedure làm mới, bảng C360. Còn: Queue, Sync Control, Sync Log (làm cùng trigger + procedure Near Real-time)
-- [~] Viết logic chuẩn hóa dùng chung: khử trùng, lọc nghiệp vụ, map Tỉnh / Xã, làm sạch ngày sinh / SĐT / CCCD, gán `DQ_FLAGS`
-  - Xong (18/12): lọc nghiệp vụ + khử trùng (view `V_C360_NHANKHAU_HOP_LE`, đối soát L379 khớp). Còn: view chuẩn hóa
-- [ ] Job Full Load và Trigger + Procedure cập nhật Near Real-time mỗi phút
+- [x] Thiết kế View danh mục, 2 bảng Map (`C360_MAP_DBHC_TINH` / `_XA`), bảng `C360_THONG_TIN_CA_NHAN`, các bảng Queue, Sync Control, Sync Log
+  - Xong (18/12): view danh mục, 2 bảng Map + procedure làm mới, bảng C360
+  - Xong (21/12): Queue, Sync Control, Sync Log
+- [x] Viết logic chuẩn hóa dùng chung: khử trùng, lọc nghiệp vụ, map Tỉnh / Xã, làm sạch ngày sinh / SĐT / CCCD, gán `DQ_FLAGS`
+  - Xong (18/12): lọc nghiệp vụ + khử trùng (view `V_C360_NHANKHAU_HOP_LE`, đối soát L379 khớp)
+  - Xong (21/12): chuẩn hóa + `DQ_FLAGS` (view `V_C360_CHUAN_HOA`), tính lại bằng Python lệch 0 ô
+- [x] Job Full Load và Trigger + Procedure cập nhật Near Real-time mỗi phút
+  - Xong (21/12): `C360_FULL_LOAD`, trigger, `C360_NEAR_REAL_TIME` + job mỗi phút; thử bằng dòng giả trên Mirror, chưa chạy với Script 2
 - [ ] Chạy script biến động để test CDC → Near Real-time C360: thêm mới, sửa, đổi `MA_CD`, xóa, chuyển trạng thái không hợp lệ
 
 ## Tuần 3 – Đối soát, Dashboard BI, REST API
