@@ -136,6 +136,8 @@ BEGIN
         job_name        => 'DHUB.JOB_C360_NEAR_REAL_TIME',
         job_type        => 'STORED_PROCEDURE',
         job_action      => 'DHUB.C360_NEAR_REAL_TIME',
+        -- bo lap lich co mui gio rieng (mac dinh gio My), khong theo TZ cua container -> ghi ro gio VN
+        start_date      => SYSTIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh',
         repeat_interval => 'FREQ=MINUTELY;INTERVAL=1',
         enabled         => TRUE);
 END;
