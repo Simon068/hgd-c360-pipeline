@@ -16,7 +16,7 @@ ALTER PLUGGABLE DATABASE ALL OPEN;
 ALTER PLUGGABLE DATABASE ALL SAVE STATE;
 
 -- Supplemental logging toi thieu muc DB (bat buoc voi LogMiner).
--- Muc bang (ALL COLUMNS) bat rieng cho bang nguon o 03_table_supplemental_log.sql.
+-- Muc bang (ALL COLUMNS) bat rieng cho bang nguon o 04_table_supplemental_log.sql.
 ALTER DATABASE ADD SUPPLEMENTAL LOG DATA;
 
 SELECT log_mode, supplemental_log_data_min FROM v$database;
