@@ -1,16 +1,16 @@
--- 2 bang Map dia ban hanh chinh cho chuan hoa dia chi C360 (De P2 muc 2, L282-285).
+-- 2 bang Map dia ban hanh chinh cho chuan hoa dia chi C360 (De Phan 2 muc 2).
 -- Chay 1 lan bang user DHUB:
 --   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/02_map_tables.sql
 --
 -- Vi sao can bang Map: MA_DBHC_SN luu nhieu ma cu trong 1 o ('00013;00004;00019'), khong JOIN
 -- truc tiep duoc. Tach san ra bang phang co PK -> luc chuan hoa chi can JOIN theo khoa (tra index),
--- khong REGEXP tren bang nhan khau lon (De L282).
+-- khong REGEXP tren bang nhan khau lon (De Phan 2 muc 2).
 --
 -- Khoa cua Map = ma GOC da chuan do dai: tinh 2 so ('34'), xa 5 so ('00013').
 -- Dua cac dang ma o nguon ('34TTT', '034', '4'...) ve dang khoa la viec cua buoc chuan hoa,
--- lam o 1 cho duy nhat (De L299), khong nhoi moi bien the vao Map.
+-- lam o 1 cho duy nhat (De Phan 2 muc 5), khong nhoi moi bien the vao Map.
 --
--- NGUON_MAP (thu tu uu tien, De L283-285):
+-- NGUON_MAP (thu tu uu tien, De Phan 2 muc 2):
 --   HIEN_HANH = ma dang hieu luc -> map vao chinh no
 --   SAP_NHAP  = ma cu chi thuoc 1 don vi moi -> map sang don vi moi do
 --   MO_HO     = ma xa cu thuoc >= 2 xa moi -> MA_XA = NULL; MA_TINH chi giu neu cac xa moi cung tinh
@@ -37,7 +37,7 @@ COMMENT ON COLUMN DHUB.C360_MAP_DBHC_TINH.NGUON_MAP   IS 'HIEN_HANH / SAP_NHAP /
 -- C360_MAP_DBHC_XA: ma xa goc -> ma xa hien hanh + tinh cua xa do
 --   vd '00004' -> '00004','001' (HIEN_HANH); '00013' -> '00004','001' (SAP_NHAP);
 --      '00028' -> NULL,'001' (MO_HO cung tinh); '12470' -> NULL,NULL (MO_HO khac tinh)
--- MA_TINH o day dung cho quy tac "uu tien Tinh theo Xa" va co TINH_LECH_XA (De L288).
+-- MA_TINH o day dung cho quy tac "uu tien Tinh theo Xa" va co TINH_LECH_XA (De Phan 2 muc 2).
 CREATE TABLE DHUB.C360_MAP_DBHC_XA (
     MA_XA_GOC     VARCHAR2(5 BYTE)  NOT NULL,
     MA_XA         VARCHAR2(5 BYTE),

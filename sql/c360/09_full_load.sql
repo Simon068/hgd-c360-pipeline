@@ -1,4 +1,4 @@
--- Full Load C360: nap lai toan bo bang C360 tu view chuan hoa (De P2 muc 5, L300, L306).
+-- Full Load C360: nap lai toan bo bang C360 tu view chuan hoa (De Phan 2 muc 5).
 -- Tao / cap nhat bang user DHUB:
 --   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/09_full_load.sql
 -- Chay:  EXEC DHUB.C360_FULL_LOAD

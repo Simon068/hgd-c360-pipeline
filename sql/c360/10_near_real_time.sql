@@ -1,4 +1,4 @@
--- Near Real-time C360: moi phut lay cac MA_CD trong Queue, tinh lai qua view 05 (De P2 muc 5, L301-306).
+-- Near Real-time C360: moi phut lay cac MA_CD trong Queue, tinh lai qua view 05 (De Phan 2 muc 5).
 -- Tao / cap nhat bang user DHUB:
 --   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/10_near_real_time.sql
 -- Chay tay:  EXEC DHUB.C360_NEAR_REAL_TIME
@@ -8,7 +8,7 @@
 --   khoa Sync Control -> lay + xoa dong Queue -> MERGE nguoi con hop le -> DELETE nguoi khong con -> COMMIT
 -- Loi thi ROLLBACK: dong Queue hien lai, phut sau xu ly lai -> khong mat thay doi.
 --
--- v_cut (L305): moc ID lon nhat luc bat dau, de 1 lan chay co diem dung (dong den sau de phut sau).
+-- v_cut: moc ID lon nhat luc bat dau, de 1 lan chay co diem dung (dong den sau de phut sau).
 -- ID nho co the COMMIT SAU ID lon, nen KHONG duoc xu ly roi moi "DELETE WHERE ID <= v_cut": dong
 -- ID nho vua COMMIT o giua se bi xoa ma chua xu ly. O day DELETE ... RETURNING lay va xoa bang
 -- CUNG 1 lenh: chi dong nhin thay moi bi xoa, va dong bi xoa chac chan duoc xu ly.
@@ -94,8 +94,8 @@ BEGIN
             s.DQ_FLAGS, SYSDATE);
         v_so_merge := SQL%ROWCOUNT;
 
-        -- MA_CD trong lo khong con dong hop le nao (bi xoa, doi ma, bi loai) -> xoa khoi C360 (L303).
-        -- Hoi lai view 04, khong chep lai dieu kien loc (L299).
+        -- MA_CD trong lo khong con dong hop le nao (bi xoa, doi ma, bi loai) -> xoa khoi C360.
+        -- Hoi lai view 04, khong chep lai dieu kien loc.
         DELETE FROM DHUB.C360_THONG_TIN_CA_NHAN c
         WHERE  c.MA_CD IN (
             SELECT b.MA_CD FROM DHUB.C360_QUEUE_BATCH b

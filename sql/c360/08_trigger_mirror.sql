@@ -1,4 +1,4 @@
--- Trigger tren Mirror: ghi MA_CD vua thay doi vao Queue (De P2 muc 5, L302).
+-- Trigger tren Mirror: ghi MA_CD vua thay doi vao Queue (De Phan 2 muc 5).
 -- Tao / cap nhat bang user DHUB:
 --   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/08_trigger_mirror.sql
 --

@@ -1,19 +1,19 @@
--- Procedure lam moi 2 bang Map dia ban (De P2 muc 2, L282-286).
+-- Procedure lam moi 2 bang Map dia ban (De Phan 2 muc 2).
 -- Tao / cap nhat procedure bang user DHUB:
 --   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/03_refresh_map.sql
 -- Goi lam moi:  EXEC DHUB.C360_REFRESH_MAP
 --
 -- Doc tu view danh muc dang hieu luc (01_dm_views.sql), ghi vao 2 bang Map (02_map_tables.sql).
 --
--- DELETE + INSERT trong CUNG 1 transaction, KHONG TRUNCATE (De L286):
+-- DELETE + INSERT trong CUNG 1 transaction, KHONG TRUNCATE (De Phan 2 muc 2):
 --   TRUNCATE la DDL, tu commit ngay -> luong Near Real-time doc song song co the gap bang Map rong.
 --   DELETE + INSERT roi COMMIT 1 lan: nho doc nhat quan cua Oracle, phien khac chi thay
 --   ban CU (truoc COMMIT) hoac ban MOI (sau COMMIT), khong bao gio thay bang rong.
 --
 -- Tach MA_DBHC_SN bang REGEXP chi o day, tren vai tram dong danh muc, moi lan lam moi.
--- De L282 chi cam REGEXP luc JOIN voi bang nhan khau lon.
+-- De Phan 2 muc 2 chi cam REGEXP luc JOIN voi bang nhan khau lon.
 --
--- Ma tinh chuan 3 so: '01TTT' -> '0' || '01' = '001' (De L189).
+-- Ma tinh chuan 3 so: '01TTT' -> '0' || '01' = '001' (De muc 2.4).
 
 CREATE OR REPLACE PROCEDURE DHUB.C360_REFRESH_MAP AS
     v_so_xa NUMBER;
@@ -122,7 +122,7 @@ BEGIN
                WHEN SO_TINH_MOI = 1  THEN '0' || SUBSTR(TINH_MOI, 1, 2)
                ELSE NULL
            END,
-           -- NGUON_MAP: thu tu WHEN = thu tu uu tien cua De (L283-285)
+           -- NGUON_MAP: thu tu WHEN = thu tu uu tien cua De
            CASE
                WHEN LA_HIEN_HANH = 1 THEN 'HIEN_HANH'
                WHEN SO_XA_MOI = 1    THEN 'SAP_NHAP'

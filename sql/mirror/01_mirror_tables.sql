@@ -1,4 +1,4 @@
--- Bang Mirror tren DB dich (schema DHUB) - De P1 muc 2 (L261).
+-- Bang Mirror tren DB dich (schema DHUB) - De Phan 1 muc 2.
 -- Chay 1 lan bang user DHUB:
 --   docker exec -it oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/mirror/01_mirror_tables.sql
 --

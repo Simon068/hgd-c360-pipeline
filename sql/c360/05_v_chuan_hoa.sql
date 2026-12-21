@@ -1,15 +1,15 @@
--- View chuan hoa C360 + danh co DQ_FLAGS (De P2 muc 2-4, L287-297).
+-- View chuan hoa C360 + danh co DQ_FLAGS (De Phan 2 muc 2-4).
 -- Tao / cap nhat bang user DHUB:
 --   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/05_v_chuan_hoa.sql
 --
 -- Dau vao : V_C360_NHANKHAU_HOP_LE (04: moi MA_CD 1 dong hop le moi nhat), 2 bang Map, dan toc, quoc tich.
 -- Dau ra  : moi MA_CD 1 dong, dung ten va thu tu cot cua C360_THONG_TIN_CA_NHAN, tru SYNC_DATE (job nap ghi).
 --
--- NGUON LOGIC CHUAN HOA DUY NHAT (De L299): Full Load va Near Real-time deu doc view nay.
+-- NGUON LOGIC CHUAN HOA DUY NHAT (De Phan 2 muc 5): Full Load va Near Real-time deu doc view nay.
 -- Chi LEFT JOIN theo khoa duy nhat -> khong mat dong, khong nhan doi dong.
 -- Khong ra gia tri chuan -> de NULL + gan co, KHONG day gia tri goc sang cot chuan.
 --
--- Ma co (ten theo De L328; 2 co cuoi De L297 yeu cau, ten dat theo cung mau *_KHONG_MAP):
+-- Ma co (ten theo De Phan 3 muc 2; 2 co cuoi De Phan 2 muc 4 yeu cau, ten dat theo cung mau *_KHONG_MAP):
 --   TINH_KHONG_MAP, XA_KHONG_MAP, XA_MO_HO, TINH_LECH_XA : co o BAT KY nhom dia chi nao trong 3 nhom
 --   NGAY_SINH_LOI, SDT_LOI, KHONG_SO_DINH_DANH, QUOC_TICH_KHONG_MAP, DAN_TOC_KHONG_MAP
 
@@ -52,7 +52,7 @@ b1 AS (
 -- Buoc 2: tra Map / danh muc va tinh gia tri chuan
 b2 AS (
     SELECT b.*,
-           -- ===== Dia chi (L288): co tinh theo xa thi lay theo xa, khong thi theo tinh khai bao =====
+           -- ===== Dia chi: co tinh theo xa thi lay theo xa, khong thi theo tinh khai bao =====
            x1.MA_XA                    AS XA_CHUAN,
            x2.MA_XA                    AS XA_LH_CHUAN,
            x3.MA_XA                    AS XA_KS_CHUAN,
@@ -66,24 +66,24 @@ b2 AS (
                   OR (b.K_TINH_LH IS NOT NULL AND x2.MA_TINH <> NVL(t2.MA_TINH, '?'))
                   OR (b.K_TINH_KS IS NOT NULL AND x3.MA_TINH <> NVL(t3.MA_TINH, '?'))
                 THEN 1 END AS LECH,
-           -- ===== Ngay sinh (L292), nam 1900-2026 (QA #1) =====
+           -- ===== Ngay sinh, nam 1900-2026 (QA #1) =====
            CASE WHEN SUBSTR(b.NS, 1, 4) NOT BETWEEN '1900' AND '2026' THEN NULL
                 WHEN REGEXP_LIKE(b.NS, '^[0-9]{4}(0000)?$')                THEN SUBSTR(b.NS, 1, 4)
                 WHEN REGEXP_LIKE(b.NS, '^[0-9]{4}(0[1-9]|1[0-2])(00)?$')   THEN SUBSTR(b.NS, 1, 6)
                 WHEN REGEXP_LIKE(b.NS, '^[0-9]{8}$')
                      AND VALIDATE_CONVERSION(b.NS AS DATE, 'YYYYMMDD') = 1 THEN b.NS
            END AS NS_CHUAN,
-           -- ===== So dinh danh (L293): SO_CCCD truoc, khong du 12 so thi xet SO_CMTND =====
+           -- ===== So dinh danh: SO_CCCD truoc, khong du 12 so thi xet SO_CMTND =====
            CASE WHEN REGEXP_LIKE(b.CCCD,  '^[0-9]{12}$') THEN b.CCCD
                 WHEN REGEXP_LIKE(b.CMTND, '^[0-9]{12}$') THEN b.CMTND
            END AS SDD_CHUAN,
-           -- ===== So dien thoai (L246, L294) =====
+           -- ===== So dien thoai =====
            CASE WHEN REGEXP_LIKE(b.SDT, '^0[0-9]{9,10}$')        THEN b.SDT
                 WHEN REGEXP_LIKE(b.SDT, '^840[0-9]{9,10}$')      THEN SUBSTR(b.SDT, 3)
                 WHEN REGEXP_LIKE(b.SDT, '^84[1-9][0-9]{8,9}$')   THEN '0' || SUBSTR(b.SDT, 3)
                 WHEN REGEXP_LIKE(b.SDT, '^[1-9][0-9]{8}$')       THEN '0' || b.SDT
            END AS SDT_CHUAN,
-           -- ===== Dan toc, quoc tich (L295) =====
+           -- ===== Dan toc, quoc tich =====
            d.MA                AS DT_MA,
            d.TEN               AS DT_TEN,
            NVL(qm.MA,  qi.MA)  AS QT_MA,
@@ -95,16 +95,16 @@ b2 AS (
     LEFT   JOIN DHUB.C360_MAP_DBHC_TINH t1 ON t1.MA_TINH_GOC = b.K_TINH
     LEFT   JOIN DHUB.C360_MAP_DBHC_TINH t2 ON t2.MA_TINH_GOC = b.K_TINH_LH
     LEFT   JOIN DHUB.C360_MAP_DBHC_TINH t3 ON t3.MA_TINH_GOC = b.K_TINH_KS
-    -- dan toc: join theo ID (L159), khong theo MA vi 1 MA co nhieu dong lich su
+    -- dan toc: join theo ID, khong theo MA vi 1 MA co nhieu dong lich su
     LEFT   JOIN DHUB.MIR_VSS_DM_DANTOC    d  ON d.ID = b.DM_DAN_TOC_ID
-    -- quoc tich: nguon luu ma 'VN' hoac ID '233' (L174)
+    -- quoc tich: nguon luu ma 'VN' hoac ID '233'
     LEFT   JOIN DHUB.MIR_VSS_DM_QUOC_TICH qm ON qm.MA = b.QUOC_TICH
     LEFT   JOIN DHUB.MIR_VSS_DM_QUOC_TICH qi ON TO_CHAR(qi.ID) = b.QUOC_TICH
 )
 -- Buoc 3: xuat dung cot cua bang 06 va noi co
 SELECT MA_CD, MA_CD_OLD, MA_HO_GD, ID,
        HO_TEN,
-       -- khong dau (L291): doi d gach ngang -> d (chu nay khong tach dau duoc), DECOMPOSE tach chu va dau,
+       -- khong dau: doi d gach ngang -> d (chu nay khong tach dau duoc), DECOMPOSE tach chu va dau,
        -- TRANSLATE bo 8 dau: huyen, sac, nga, hoi, nang, mu, trang (a), moc (o, u)
        CAST(UPPER(TO_CHAR(TRANSLATE(
                 DECOMPOSE(TRANSLATE(HO_TEN, UNISTR('\0111\0110'), 'dD')),

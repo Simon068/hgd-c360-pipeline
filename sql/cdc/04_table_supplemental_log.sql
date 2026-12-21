@@ -1,4 +1,4 @@
--- Supplemental logging ALL COLUMNS cho bang nguon (De L267-268).
+-- Supplemental logging ALL COLUMNS cho bang nguon (De Phan 1 muc 3).
 -- Bang nguon KHONG co Primary Key: neu khong ghi du cot vao redo, ban ghi UPDATE / DELETE trong
 -- LogMiner chi co cot bi doi -> Debezium khong biet khoa (MA_CD, MA_HO_GD) cua dong cu
 -- -> Sink khong upsert / delete dung dong tren Mirror.

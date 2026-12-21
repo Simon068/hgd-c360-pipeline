@@ -1,4 +1,4 @@
--- User cho Debezium Oracle connector (LogMiner), De P1 muc 3 (L267).
+-- User cho Debezium Oracle connector (LogMiner), De Phan 1 muc 3.
 -- CDB nen dung common user (tien to C##), co quyen o ca CDB$ROOT lan FREEPDB1:
 -- LogMiner chay o CDB$ROOT, con bang nguon nam trong PDB.
 -- Chay bang SYSDBA o CDB, ten user + mat khau lay tu docker/.env (DBZ_USER, DBZ_PASSWORD), KHONG ghi vao file:

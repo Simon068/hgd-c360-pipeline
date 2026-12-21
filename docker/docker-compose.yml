@@ -66,7 +66,7 @@ services:
       OFFSET_STORAGE_TOPIC: _connect_offsets
       STATUS_STORAGE_TOPIC: _connect_status
       HEAP_OPTS: "-Xms512m -Xmx1g"
-      # Connector JSON viet "${env:DBZ_PASSWORD}" thay vi mat khau that (De L374):
+      # Connector JSON viet "${env:DBZ_PASSWORD}" thay vi mat khau that (De muc 5, Code & Cau hinh: khong hard-code):
       # worker doc gia tri tu bien moi truong cua container luc chay.
       CONNECT_CONFIG_PROVIDERS: env
       CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider

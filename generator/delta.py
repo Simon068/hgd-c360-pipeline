@@ -1,14 +1,14 @@
 """Script 2 - day bien dong (INSERT / UPDATE / DELETE) vao bang nguon VSS.
 
-De L250-258. Chay SAU khi pipeline da len (De L251), vd:
+De Phan 1 muc 1. Chay SAU khi pipeline da len, vd:
     python -m generator.delta                      # tat ca kich ban, mac dinh
     python -m generator.delta --new-persons 100000 --n 200
     python -m generator.delta --only update_to_removed,delete_person --n 50
-    python -m generator.delta --batch 500 --sleep 2   # rai deu de xem lag CDC (De L269)
+    python -m generator.delta --batch 500 --sleep 2   # rai deu de xem lag CDC (De Phan 1 muc 3)
     python -m generator.delta --dry-run               # chi lap ke hoach, khong ghi DB
 
 Moi lan chay ghi file ket qua mong doi data/delta_<thoi_gian>.csv
-(kich ban, MA_CD, ... , C360 mong doi) de tuan 2 doi chieu voi C360 (De L378).
+(kich ban, MA_CD, ... , C360 mong doi) de tuan 2 doi chieu voi C360 (De muc 5, Yeu cau khi nghiem thu).
 Thu muc data/ da nam trong .gitignore.
 """
 import argparse
@@ -36,16 +36,16 @@ BAD_XA = (None, "00000", "99999")
 
 # Thu tu chay. Ten kich ban = cot "kich_ban" trong file ket qua.
 SCENARIOS = [
-    "insert_new_batch",         # L253: lo cong dan moi
-    "insert_new_household",     # L253: cong dan cu them dong o ho moi, MODIFY_DATE moi hon
-    "update_add_cccd",          # L255: bo sung CCCD 12 so
-    "update_fix_xa",            # L255: ma xa sai -> dung
-    "update_fix_ngay_sinh",     # L255: ngay sinh sai -> dung
-    "update_to_removed",        # L256: TRANG_THAI_DUYET -> 4 hoac TYPEID -> 'GG'
-    "update_approve",           # L256: duyet 1 -> 2
-    "update_change_ma_cd",      # L257: doi MA_CD, luu ma cu vao MA_CD_OLD
-    "delete_newest_household",  # L258: xoa dong ho moi nhat cua nguoi nhieu ho
-    "delete_person",            # L258: xoa toan bo dong cua 1 cong dan
+    "insert_new_batch",         # lo cong dan moi
+    "insert_new_household",     # cong dan cu them dong o ho moi, MODIFY_DATE moi hon
+    "update_add_cccd",          # bo sung CCCD 12 so
+    "update_fix_xa",            # ma xa sai -> dung
+    "update_fix_ngay_sinh",     # ngay sinh sai -> dung
+    "update_to_removed",        # TRANG_THAI_DUYET -> 4 hoac TYPEID -> 'GG'
+    "update_approve",           # duyet 1 -> 2
+    "update_change_ma_cd",      # doi MA_CD, luu ma cu vao MA_CD_OLD
+    "delete_newest_household",  # xoa dong ho moi nhat cua nguoi nhieu ho
+    "delete_person",            # xoa toan bo dong cua 1 cong dan
 ]
 
 G_CODES = {"GT", "GM", "GG", "GK"}
@@ -53,7 +53,7 @@ G_CODES = {"GT", "GM", "GG", "GK"}
 
 # ---------- Doc trang thai nguon ----------
 def is_valid(r):
-    """Bo loc nghiep vu cua De L279 (dong nao duoc len C360)."""
+    """Bo loc nghiep vu cua De Phan 2 muc 1 (dong nao duoc len C360)."""
     return (r["TYPEID"] or "ZZ") not in G_CODES and (r["TRANG_THAI_DUYET"] or 0) not in (1, 3, 4)
 
 
@@ -81,7 +81,7 @@ def load_state(conn):
         cur.execute("SELECT ID, MA, TEN FROM VSS.VSS_DM_QUOC_TICH")
         quoc_tich = cur.fetchall()
         # Moc thoi gian lay tu DB (cung dong ho voi SYSDATE trong apply()),
-        # khong dung gio may Python: lech mui gio se lam dong "moi hon" thanh cu hon (De L253).
+        # khong dung gio may Python: lech mui gio se lam dong "moi hon" thanh cu hon.
         cur.execute("SELECT SYSDATE FROM dual")
         db_now = cur.fetchone()[0]
     return rows, dbhc, quoc_tich, db_now
@@ -119,19 +119,19 @@ def plan(rng, rows, lookups, n):
         actions.append(dict(kich_ban=kb, loai=loai, ma_cd=r["MA_CD"], ma_ho_gd=r["MA_HO_GD"],
                             set=set_ or {}, mong_doi=mong_doi, **extra))
 
-    # L253: cong dan cu phat sinh dong o ho moi (MA_HO_GD moi, MODIFY_DATE moi hon)
+    # cong dan cu phat sinh dong o ho moi (MA_HO_GD moi, MODIFY_DATE moi hon)
     for r in take(single_valid, n):
         tinh, xa = rng.choice(lookups["current_xa"])
         add("insert_new_household", "insert_copy", r,
             {"MA_TINH": tinh, "MA_XA": xa, "ISCHU_HO": "1", "QH_CHU_HO": "01"},
             "C360 lay dia chi cua dong moi", new_ho=True)
 
-    # L255: bo sung CCCD 12 so cho nguoi chua co so 12 so
+    # bo sung CCCD 12 so cho nguoi chua co so 12 so
     for r in take([x for x in single_valid if not has_id12(x)], n):
         cccd = f"0{rng.randint(1, 99):02d}{rng.randint(0, 3)}{rng.randint(0, 99):02d}{rng.randint(0, 999999):06d}"
         add("update_add_cccd", "update", r, {"SO_CCCD": cccd}, "go co KHONG_SO_DINH_DANH")
 
-    # L255: ma xa sai -> dung (dong thoi sua MA_TINH cho khop xa)
+    # ma xa sai -> dung (dong thoi sua MA_TINH cho khop xa)
     # Khong loc bo nguoi co xa LH/KS cung sai: giu du lieu nhu thuc te,
     # chi ghi ky vong dung voi tung nguoi (co xa nhom LH/KS van con neu nhom do van sai).
     bad_xa = [x for x in single_valid if x["MA_XA"] in BAD_XA]
@@ -143,27 +143,27 @@ def plan(rng, rows, lookups, n):
             mong_doi += f"; {'+'.join(con_sai)} van sai -> co xa nhom do van con"
         add("update_fix_xa", "update", r, {"MA_TINH": tinh, "MA_XA": xa}, mong_doi)
 
-    # L255: ngay sinh sai -> dung
+    # ngay sinh sai -> dung
     for r in take([x for x in single_valid if is_bad_ngay_sinh(x["NGAY_SINH"])], n):
         add("update_fix_ngay_sinh", "update", r, {"NGAY_SINH": citizens._birthday(rng)},
             "go co NGAY_SINH_LOI")
 
-    # L256: chuyen sang trang thai bi loai -> bien mat khoi C360
+    # chuyen sang trang thai bi loai -> bien mat khoi C360
     for i, r in enumerate(take(single_valid, n)):
         set_ = {"TRANG_THAI_DUYET": 4} if i % 2 == 0 else {"TYPEID": "GG"}
         add("update_to_removed", "update", r, set_, "bien mat khoi C360")
 
-    # L256: duyet 1 -> 2 -> xuat hien tren C360
+    # duyet 1 -> 2 -> xuat hien tren C360
     pending = [x for x in singles if x["TRANG_THAI_DUYET"] == 1
                and (x["TYPEID"] or "ZZ") not in G_CODES]
     for r in take(pending, n):
         add("update_approve", "update", r, {"TRANG_THAI_DUYET": 2}, "xuat hien tren C360")
 
-    # L257: doi MA_CD, luu ma cu (ma moi gan luc chay, xem apply())
+    # doi MA_CD, luu ma cu (ma moi gan luc chay, xem apply())
     for r in take(single_valid, n):
         add("update_change_ma_cd", "change_ma_cd", r, {}, "ma moi co, ma cu bien mat")
 
-    # L258: xoa dong ho moi nhat cua nguoi co >= 2 dong hop le
+    # xoa dong ho moi nhat cua nguoi co >= 2 dong hop le
     multi = [g for g in by_cd.values()
              if sum(is_valid(x) for x in g) >= 2 and g[0]["MA_CD"] not in used]
     for g in rng.sample(multi, min(n, len(multi))):
@@ -173,7 +173,7 @@ def plan(rng, rows, lookups, n):
         add("delete_newest_household", "delete", valid[0], {},
             "C360 lui ve dong ho cu", ma_ho_gd_con_lai=valid[1]["MA_HO_GD"])
 
-    # L258: xoa toan bo dong cua 1 cong dan
+    # xoa toan bo dong cua 1 cong dan
     for r in take(single_valid, n):
         add("delete_person", "delete_all", r, {}, "bien mat khoi C360")
 
@@ -181,7 +181,7 @@ def plan(rng, rows, lookups, n):
 
 
 def new_batch(rng, fake, n_persons, lookups, quoc_tich, start_cd, start_ho, now):
-    """L253: lo cong dan moi, dung lai logic Script 1 (co ca du lieu ban, ca bi loc).
+    """lo cong dan moi, dung lai logic Script 1 (co ca du lieu ban, ca bi loc).
 
     now: SYSDATE cua DB (xem load_state), khong dung gio may Python.
     """

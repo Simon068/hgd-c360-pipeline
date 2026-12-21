@@ -18,20 +18,20 @@ SOURCE_TABLES = [
 ]
 
 # --- Trang thai nghiep vu ---
-# De L25 + L268: nhieu nguoi chung 1 ho de kiem tra khoa (MA_CD, MA_HO_GD).
+# De muc 2.1, Phan 1 muc 3: nhieu nguoi chung 1 ho de kiem tra khoa (MA_CD, MA_HO_GD).
 # GIA DINH: 1-6 nguoi/ho (trung binh 3,5), De khong cho so lieu.
 HO_SIZE_RANGE = (1, 6)
-DUP_PERSON_RATE = 0.05          # De L224: 5% nguoi co 2-3 dong, MODIFY_DATE khac nhau
-DUP_NEWEST_INVALID_RATE = 0.01  # De L279+L280: dong moi nhat bi loc -> C360 phai lui ve dong cu
-DUP_OLDER_DEGRADE_RATE = 0.5    # De L318: dong ho cu hon thieu CCCD / chi co nam sinh
-FILTER_ROW_RATE = 0.025         # De L225: 2-3% dong bi loc (TYPEID G* hoac TRANG_THAI_DUYET 1/3/4)
+DUP_PERSON_RATE = 0.05          # De Phan 1 muc 1: 5% nguoi co 2-3 dong, MODIFY_DATE khac nhau
+DUP_NEWEST_INVALID_RATE = 0.01  # De Phan 2 muc 1: dong moi nhat bi loc -> C360 phai lui ve dong cu
+DUP_OLDER_DEGRADE_RATE = 0.5    # De Phan 3 muc 1: dong ho cu hon thieu CCCD / chi co nam sinh
+FILTER_ROW_RATE = 0.025         # De Phan 1 muc 1: 2-3% dong bi loc (TYPEID G* hoac TRANG_THAI_DUYET 1/3/4)
 
-# De L27: ban ghi binh thuong co TYPEID NULL "hoac ma tang/thay doi thong tin".
+# De muc 2.1: ban ghi binh thuong co TYPEID NULL "hoac ma tang/thay doi thong tin".
 # De khong cho ten ma -> GIA DINH 2 ma (khong bat dau bang G), hoi mentor ma that (QA).
 TYPEID_VALID_CODES = ["TM", "TD"]
 TYPEID_VALID_RATE = 0.10        # trong so dong khong bi loc
 
-# SUY RA TU De L335: API tra 409 khi 1 so dinh danh khop >= 2 nguoi khac nhau.
+# SUY RA TU De Phan 3 muc 3: API tra 409 khi 1 so dinh danh khop >= 2 nguoi khac nhau.
 # Script 1 khong liet ke ca nay; cai o day de C360/API co du lieu kiem tra (cho mentor xac nhan).
 # Dat 0 de tat.
 DUP_SO_DINH_DANH_RATE = 0.001   # ty le cong dan bi gan CCCD cua nguoi khac
@@ -48,7 +48,7 @@ XA_LOST_ZERO_OLD_RATE = 0.30    # trong nhom lost_zero: ma xa cu mat so 0 ('0001
 
 NGAY_SINH_DIST = {"full": 0.85, "year_only": 0.05, "year_month": 0.04, "invalid": 0.03, "null": 0.03}
 BIRTH_YEAR_RANGE = (1930, 2025)
-# De L243 chi co loi moc duoi (17500101); De L292 can ca "ngoai khoang" moc tren.
+# De Phan 1 muc 1 chi co loi moc duoi (17500101); De Phan 2 muc 3 can ca "ngoai khoang" moc tren.
 # GIA DINH: gia tri ngay sinh tuong lai.
 NGAY_SINH_FUTURE = 20400101
 

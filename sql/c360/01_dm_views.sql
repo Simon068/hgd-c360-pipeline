@@ -1,4 +1,4 @@
--- View danh muc dia ban DANG HIEU LUC tren Mirror (De P2 muc 2, L282).
+-- View danh muc dia ban DANG HIEU LUC tren Mirror (De Phan 2 muc 2).
 -- Cap tinh: MA_CHA IS NULL. Cap xa: MA_CHA tro vao 1 tinh CUNG dang hieu luc.
 -- View chi loc, khong tach chuoi MA_DBHC_SN: viec tach lam 1 lan khi lam moi bang Map.
 --
@@ -8,7 +8,7 @@
 --   DM_   = Danh Muc
 --   _HL   = dang Hieu Luc
 --
--- Cot cua danh muc dia ban (ten giu nguyen nhu bang nguon VSS_DM_DBHC, De L196-209):
+-- Cot cua danh muc dia ban (ten giu nguyen nhu bang nguon VSS_DM_DBHC, De muc 2.4):
 --   MA_DBHC           = Ma Dia Ban Hanh Chinh: ma tinh ('01TTT') hoac ma xa 5 so ('00004')
 --   MA_CHA            = Ma Cha: ma tinh chua xa nay; dong tinh thi NULL
 --   TEN               = Ten don vi ('Thanh pho Ha Noi')
