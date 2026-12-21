@@ -3,7 +3,7 @@
 #   docker compose up -d                       -> chi Oracle (S1, S3, S4)
 #   docker compose --profile cdc up -d         -> + Kafka, Kafka Connect (Debezium), Kafka UI (S2, S4)
 # Cac thanh phan Spark / Airflow / BI / API se them o sprint tuong ung.
-name: dhub-trainee
+name: hgd-c360-pipeline
 
 services:
   oracle:
