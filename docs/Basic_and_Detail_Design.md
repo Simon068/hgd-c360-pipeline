@@ -75,11 +75,54 @@ docs/            thiết kế, task, QA
 - `full_load.py`: lấy SCN → xóa index, `TRUNCATE` Mirror → Spark đọc song song `AS OF SCN` (chia theo `ORA_HASH(MA_CD)`) → ghi Mirror → tạo lại Unique Index `(MA_CD, MA_HO_GD)` → so số dòng.
 
 ## Bước 4. CDC Nguồn → Mirror — `sql/cdc/`, `jobs/cdc_connectors.py`
-- `sql/cdc/01–04`: bật archivelog, supplemental logging, tăng redo log, tạo user cho Debezium.
-- Luồng: Source đọc redo log → topic Kafka → Sink `upsert` / `delete` vào Mirror theo khóa `(MA_CD, MA_HO_GD)`.
-- Thứ tự khởi tạo: **Source → Full Load → Sink**, để không mất và không trùng thay đổi.
+Luồng: Oracle ghi redo log → **Source** (Debezium) đọc redo log → topic Kafka → **Sink** ghi vào Mirror. Chỉ áp dụng cho bảng nhân khẩu; 3 bảng danh mục nạp bằng Full Load (QA #2, chờ mentor).
 
-## Bước 5. Chuẩn hóa C360 — `sql/c360/` (đang làm)
+### Chuẩn bị Oracle
+
+| Script | Làm gì | Vì sao |
+|---|---|---|
+| `01` | Bật ARCHIVELOG | Redo log bị ghi đè xoay vòng. Có bản lưu thì Debezium dừng một thời gian vẫn đọc bù được |
+| `02` | Redo log 3 nhóm × 200 MB (mặc định 2 × 10 MB) | Redo nhỏ phải đổi file liên tục, Debezium đọc chậm khi dữ liệu dồn dập |
+| `03` | Tạo user riêng cho Debezium | Tách khỏi tài khoản nguồn; có quyền đọc log, đọc bảng và tạo bảng tạm của Debezium |
+| `04` | Ghi đủ mọi cột vào redo (`ALL COLUMNS`) | Bảng nguồn không có khóa chính. Nếu redo chỉ có cột bị sửa thì không biết đó là dòng nào |
+
+### Mỗi thay đổi là một tin nhắn
+Tin nhắn gồm loại thay đổi `op` (`c` thêm, `u` sửa, `d` xóa), giá trị trước (`before`), giá trị sau (`after`) và SCN, tức vị trí trong nhật ký Oracle.
+
+### Khóa của Sink: `(MA_CD, MA_HO_GD)`
+Một công dân có thể ở nhiều hộ. Nếu khóa chỉ là `MA_CD` thì thay đổi ở hộ này ghi đè mất dòng của hộ kia. Khóa này trùng với Unique Index trên Mirror. Khi đổi `MA_CD`, tức là đổi khóa, Debezium gửi thành xóa khóa cũ và thêm khóa mới, nên Mirror không còn dòng mang mã cũ.
+
+### Nối Full Load với CDC: Source → Full Load → Sink
+1. Tạo **Source** trước: bắt đầu ghi nhận thay đổi vào Kafka từ thời điểm S.
+2. Chạy **Full Load**: chụp nguồn tại thời điểm X, sau S.
+3. Tạo **Sink** cuối cùng: áp dụng mọi thay đổi từ S trở đi vào Mirror.
+
+- **Không mất:** thay đổi trước X nằm trong bản chụp, thay đổi sau X nằm trong Kafka.
+- **Không trùng:** thay đổi từ S đến X có ở cả hai nơi, nhưng Sink dùng `upsert` / `delete` theo khóa nên ghi lại lần nữa vẫn ra cùng kết quả.
+- **Điều kiện:** tạo Source lúc nguồn không có giao dịch dở dang. Giao dịch mở trước S mà commit sau X có thể bị bỏ sót (chưa thử ca này).
+- Không chạy Full Load khi Sink đang ghi. Nạp lại từ đầu thì làm lại đủ 3 bước, sau đó chạy `C360_FULL_LOAD`.
+
+### Khi dừng và chạy lại
+Source lưu vị trí đã đọc trong Oracle, Sink lưu vị trí đã đọc trong Kafka. Cả hai nằm trong Kafka, nên bật lại là đọc tiếp. Có thể gửi lặp vài tin nhắn cuối, nhưng ghi theo khóa nên không sai kết quả.
+
+| Tình huống | Hậu quả | Xử lý |
+|---|---|---|
+| Connect dừng | Mirror đứng yên, không báo lỗi | `docker start connect` |
+| Bản lưu redo cần đọc đã bị xóa, hoặc tin nhắn quá 7 ngày chưa được Sink đọc | Mất thay đổi | Làm lại Source → Full Load → Sink |
+| Container Kafka bị xóa (`docker compose down`) | Mất vị trí đọc vì chưa gắn volume | Như trên. Chỉ dùng `docker stop` / `docker start` |
+| Vùng lưu redo đầy (giới hạn 10 GB) | Nguồn không ghi được nữa | Dọn bản lưu Debezium đã đọc xong. Hiện chưa có dọn tự động |
+
+### Khi hàng trăm nghìn thay đổi dồn về
+- **Kafka là vùng đệm:** nguồn không phải chờ Mirror. Bị trễ nghĩa là dữ liệu tới muộn, không phải mất.
+- **Đã làm:** tăng redo log; trigger trên Mirror chỉ ghi khóa vào Queue để không làm chậm Sink; Script 2 chia lô bằng `--batch` và `--sleep`.
+- **Theo dõi:** xem LAG của nhóm `connect-mirror-sink` trong Kafka, về 0 là Sink đã đuổi kịp Kafka. LAG = 0 chưa nói lên Source đã đọc kịp Oracle, nên vẫn phải so Nguồn với Mirror.
+- **Nếu vẫn chậm:** tăng số dòng mỗi lô của Sink, sau đó mới tăng số partition và số task. Chưa áp dụng vì mức tải đã thử chưa cần.
+
+### Kiểm chứng 21/12
+- 50.000 người mới (lô 1.000, nghỉ 2 giây): Nguồn = Mirror = 157.391 dòng, nội dung lệch 0 dòng. Chưa thử đẩy liên tục không nghỉ.
+- Tắt Connect rồi sửa 5 người ở nguồn: số dòng hai bên vẫn bằng nhau, chỉ lộ ra khi so `MAX(MODIFY_DATE)`. Bật lại sau khoảng 10 phút, cả 5 người tự tới C360 mà không phải chạy lại gì.
+
+## Bước 5. Chuẩn hóa C360 — `sql/c360/`
 
 | File | Chức năng | Trạng thái |
 |---|---|---|
