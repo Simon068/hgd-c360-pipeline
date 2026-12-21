@@ -1,4 +1,4 @@
--- View loc nghiep vu + khu trung theo MA_CD tren Mirror (De P2 muc 1, L278-281).
+-- View loc nghiep vu + khu trung theo MA_CD tren Mirror (De P2 muc 1, L278-280).
 -- Tao / cap nhat bang user DHUB:
 --   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/04_v_nhankhau_hop_le.sql
 --
@@ -17,8 +17,9 @@
 --   ROW_NUMBER (khong dung GROUP BY + MAX): MAX lay gia tri lon nhat TUNG COT rieng le, khong lay
 --   duoc NGUYEN 1 dong.
 --
--- PARTITION BY MA_CD: khi Near Real-time loc "WHERE MA_CD IN (lo)" tren view, Oracle day dieu kien
--- vao trong (MA_CD la khoa partition cua ROW_NUMBER) -> chi tinh cac MA_CD trong lo, khong tinh ca bang.
+-- PARTITION BY MA_CD: loc theo MA_CD viet san (MA_CD = :x, MA_CD IN (danh sach)) thi Oracle day dieu kien
+-- vao trong view -> di index, chi tinh cac MA_CD do. NHUNG "MA_CD IN (SELECT ... FROM Queue)" thi KHONG day
+-- duoc -> quet ca bang Mirror (da kiem bang execution plan 21/12). Procedure 10 phai tranh cach viet nay.
 
 CREATE OR REPLACE VIEW DHUB.V_C360_NHANKHAU_HOP_LE AS
 SELECT MA_CD, MA_CN, MA_HO_GD, HO_TEN, HO_TEN_KHAC, GIOI_TINH, NGAY_SINH, NOI_SINH, NGAY_KS,

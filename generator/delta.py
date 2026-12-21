@@ -302,11 +302,11 @@ def write_manifest(actions, people, path):
 
 def parse_args():
     ap = argparse.ArgumentParser(description="Script 2 - day bien dong vao bang nguon VSS")
-    ap.add_argument("--new-persons", type=int, default=50000, help="L253: so cong dan moi")
+    ap.add_argument("--new-persons", type=int, default=50000, help="so cong dan moi them vao nguon (0 = khong them)")
     ap.add_argument("--n", type=int, default=100, help="so cong dan cho moi kich ban UPDATE/DELETE")
     ap.add_argument("--only", default="", help="chi chay cac kich ban nay, cach nhau dau phay")
     ap.add_argument("--batch", type=int, default=1000, help="so thao tac moi lan commit")
-    ap.add_argument("--sleep", type=float, default=0, help="nghi giua cac lo (giay), L269")
+    ap.add_argument("--sleep", type=float, default=0, help="nghi giua cac lo (giay), de xem CDC tre va duoi kip")
     ap.add_argument("--seed", type=int, default=None, help="mac dinh: ngau nhien moi lan chay")
     ap.add_argument("--dry-run", action="store_true", help="chi lap ke hoach, khong ghi DB")
     return ap.parse_args()
