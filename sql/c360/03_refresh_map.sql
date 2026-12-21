@@ -1,22 +1,30 @@
--- Procedure lam moi 2 bang Map dia ban (De P2 muc 2, L285-291).
+-- Procedure lam moi 2 bang Map dia ban (De P2 muc 2, L282-286).
 -- Tao / cap nhat procedure bang user DHUB:
 --   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/03_refresh_map.sql
 -- Goi lam moi:  EXEC DHUB.C360_REFRESH_MAP
 --
 -- Doc tu view danh muc dang hieu luc (01_dm_views.sql), ghi vao 2 bang Map (02_map_tables.sql).
 --
--- DELETE + INSERT trong CUNG 1 transaction, KHONG TRUNCATE (De L291):
+-- DELETE + INSERT trong CUNG 1 transaction, KHONG TRUNCATE (De L286):
 --   TRUNCATE la DDL, tu commit ngay -> luong Near Real-time doc song song co the gap bang Map rong.
 --   DELETE + INSERT roi COMMIT 1 lan: nho doc nhat quan cua Oracle, phien khac chi thay
 --   ban CU (truoc COMMIT) hoac ban MOI (sau COMMIT), khong bao gio thay bang rong.
 --
 -- Tach MA_DBHC_SN bang REGEXP chi o day, tren vai tram dong danh muc, moi lan lam moi.
--- De L285 chi cam REGEXP luc JOIN voi bang nhan khau lon.
+-- De L282 chi cam REGEXP luc JOIN voi bang nhan khau lon.
 --
--- Ma tinh chuan 3 so: '01TTT' -> '0' || '01' = '001' (De L195).
+-- Ma tinh chuan 3 so: '01TTT' -> '0' || '01' = '001' (De L189).
 
 CREATE OR REPLACE PROCEDURE DHUB.C360_REFRESH_MAP AS
+    v_so_xa NUMBER;
 BEGIN
+    -- Danh muc tren Mirror dang trong (vd dang nap lai) -> dung, giu Map cu.
+    -- Neu khong, Map thanh rong va moi dia chi bi gan co loi.
+    SELECT COUNT(*) INTO v_so_xa FROM DHUB.V_C360_DM_XA_HL;
+    IF v_so_xa = 0 THEN
+        RAISE_APPLICATION_ERROR(-20001, 'Danh muc xa tren Mirror dang trong, giu nguyen Map cu');
+    END IF;
+
     DELETE FROM DHUB.C360_MAP_DBHC_TINH;
     DELETE FROM DHUB.C360_MAP_DBHC_XA;
 
@@ -114,7 +122,7 @@ BEGIN
                WHEN SO_TINH_MOI = 1  THEN '0' || SUBSTR(TINH_MOI, 1, 2)
                ELSE NULL
            END,
-           -- NGUON_MAP: thu tu WHEN = thu tu uu tien cua De (L286-288)
+           -- NGUON_MAP: thu tu WHEN = thu tu uu tien cua De (L283-285)
            CASE
                WHEN LA_HIEN_HANH = 1 THEN 'HIEN_HANH'
                WHEN SO_XA_MOI = 1    THEN 'SAP_NHAP'
