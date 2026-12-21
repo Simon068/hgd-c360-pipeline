@@ -164,7 +164,7 @@ def main():
     t0 = time.time()
     with db.connect("src") as src, db.connect("dst") as dst:
         scn = current_scn(src)
-        print(f"SCN ban chup nguon X = {scn} (phai >= SCN bat dau cua Debezium Source, De L269)")
+        print(f"Chup nguon tai moc SCN = {scn}. Bang co CDC: Debezium phai bat dau doc tu truoc moc nay")
         prepare_mirror(dst, [t for _, t, _ in pairs])
         for source, target, split_col in pairs:
             t1 = time.time()

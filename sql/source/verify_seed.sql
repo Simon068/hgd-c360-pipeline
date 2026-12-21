@@ -26,7 +26,7 @@ PROMPT == 2. So cong dan (MA_CD khac nhau)
 SELECT COUNT(DISTINCT ma_cd) so_cong_dan FROM vss_ho_gd_nhankhau;
 
 PROMPT
-PROMPT == 2b. Khoa (MA_CD, MA_HO_GD) va ho gia dinh (De L25, L261, L268)
+PROMPT == 2b. Khoa (MA_CD, MA_HO_GD) va ho gia dinh
 PROMPT    cap_trung PHAI = 0; ho_nhieu_nguoi PHAI > 0; ho_khong_1_chu_ho PHAI = 0
 SELECT 'cap_trung' ca, COUNT(*) so_dong FROM (
   SELECT ma_cd, ma_ho_gd FROM vss_ho_gd_nhankhau
@@ -43,7 +43,7 @@ PROMPT
 PROMPT == 3. Trang thai nghiep vu (so dong)
 PROMPT    filter_duyet o day = filter_duyet + dup_newest_invalid cua seed.py
 PROMPT    dup_newest_invalid o day >= tag (co them dong filter_duyet tinh co = 1)
-PROMPT    dup_same_modify PHAI = 0 (De L224: MODIFY_DATE khac nhau)
+PROMPT    dup_same_modify PHAI = 0 (cac dong cua 1 nguoi phai co MODIFY_DATE khac nhau)
 WITH r AS (
   SELECT n.typeid, n.trang_thai_duyet,
          COUNT(*) OVER (PARTITION BY n.ma_cd) so_ho,
@@ -58,8 +58,8 @@ UNION ALL SELECT 'filter_typeid', COUNT(*) FROM r WHERE typeid IN ('GT', 'GM', '
 UNION ALL SELECT 'filter_duyet', COUNT(*) FROM r WHERE trang_thai_duyet IN (1, 3, 4);
 
 PROMPT
-PROMPT == 3b. Tung gia tri TYPEID / TRANG_THAI_DUYET De liet ke (De L27-37, moi dong phai > 0)
-PROMPT    loai = bi loc (L279) / giu: hop le. TM, TD la ma GIA DINH (QA)
+PROMPT == 3b. Tung gia tri TYPEID / TRANG_THAI_DUYET (moi dong phai > 0)
+PROMPT    loai = bi loc, khong len C360 / giu = hop le. TM, TD la ma GIA DINH (QA)
 COLUMN gia_tri FORMAT A8
 COLUMN loai FORMAT A6
 WITH vd AS (
@@ -78,7 +78,7 @@ SELECT vd.cot nhom, vd.gia_tri, vd.loai,
 FROM vd ORDER BY 1, 3, 2;
 
 PROMPT
-PROMPT == 3c. Nguoi nhieu ho: dong moi nhat khac dong cu o CCCD hoac ngay sinh (De L318)
+PROMPT == 3c. Nguoi nhieu ho: dong moi nhat khac dong cu o CCCD hoac ngay sinh
 PROMPT    nguoi_co_dong_khac ~95% nguoi_nhieu_ho (phan con lai: dong moi nhat cung bi lam ban trung gia tri dong cu)
 WITH r AS (
   SELECT n.ma_cd, n.so_cccd, n.ngay_sinh,
@@ -95,7 +95,7 @@ WHERE so_ho > 1
   AND (DECODE(so_cccd, cccd_moi, 0, 1) = 1 OR DECODE(ngay_sinh, ns_moi, 0, 1) = 1);
 
 PROMPT
-PROMPT == 3d. TYPEID hop le khac G (De L27) va IS_ALIVE (De L325)
+PROMPT == 3d. TYPEID hop le khac G va IS_ALIVE
 PROMPT    typeid_valid_code = tag cua seed.py; gt_con_song PHAI = 0
 SELECT 'typeid_valid_code' ca, COUNT(*) so_dong FROM vss_ho_gd_nhankhau
 WHERE typeid IS NOT NULL AND typeid NOT LIKE 'G%'
@@ -190,7 +190,7 @@ PROMPT
 PROMPT == 6. Ngay sinh
 PROMPT    full = 8 so, dung lich, nam 1900-2026 (QA #1)
 PROMPT    year_only o day = ngay_sinh_year_only + dup_older_year_only cua seed.py
-PROMPT    invalid gom ca 17500101 (moc duoi) va 20400101 (tuong lai, De L292)
+PROMPT    invalid gom ca 17500101 (moc duoi) va 20400101 (tuong lai)
 SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) pct FROM (
   SELECT CASE
            WHEN ngay_sinh IS NULL THEN 'null'
@@ -206,7 +206,7 @@ SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) p
 GROUP BY ca ORDER BY ca;
 
 PROMPT
-PROMPT == 6b. Ngay sinh ngoai khoang 2 dau (De L243, L292, moi dong phai > 0)
+PROMPT == 6b. Ngay sinh ngoai khoang 2 dau (moi dong phai > 0)
 SELECT 'moc_duoi_17500101' ca, COUNT(*) so_dong FROM vss_ho_gd_nhankhau WHERE ngay_sinh = 17500101
 UNION ALL SELECT 'tuong_lai_20400101', COUNT(*) FROM vss_ho_gd_nhankhau WHERE ngay_sinh = 20400101;
 
@@ -225,7 +225,7 @@ SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) p
 GROUP BY ca ORDER BY ca;
 
 PROMPT
-PROMPT == 7b. So dinh danh dung chung >= 2 MA_CD (De L335, API 409)
+PROMPT == 7b. So dinh danh dung chung >= 2 MA_CD (API se tra 409)
 PROMPT    so_nhom >= dup_so_dinh_danh cua seed.py (co the them vai ca trung ngau nhien)
 SELECT COUNT(*) so_nhom FROM (
   SELECT so_cccd FROM vss_ho_gd_nhankhau
@@ -277,7 +277,7 @@ GROUP BY CASE WHEN ho_ten <> TRIM(REGEXP_REPLACE(ho_ten, ' {2,}', ' '))
 ORDER BY 1;
 
 PROMPT
-PROMPT == 12. Danh muc: dong het hieu luc, De L282 (mong doi 34TTT, 00013)
+PROMPT == 12. Danh muc: dong het hieu luc (mong doi 34TTT, 00013)
 SELECT ma_dbhc, ten, tinh_trang, ngay_het_hieu_luc FROM vss_dm_dbhc WHERE tinh_trang <> '1';
 
 PROMPT
