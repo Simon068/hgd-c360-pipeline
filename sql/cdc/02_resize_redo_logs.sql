@@ -1,5 +1,5 @@
 -- Nang redo log tu 2 nhom x 10MB (mac dinh image) len 3 nhom x 200MB.
--- Ly do (De L269 - lag khi day hang tram nghin dong): redo nho -> Oracle chuyen log lien tuc,
+-- Ly do (De Phan 1 muc 3 - lag khi day hang tram nghin dong): redo nho -> Oracle chuyen log lien tuc,
 -- LogMiner phai mo/doc nhieu file archive nho -> Debezium cham, lag tang.
 -- Chay bang SYSDBA o CDB:
 --   docker exec -i oracle sqlplus / as sysdba @/opt/sql/cdc/02_resize_redo_logs.sql

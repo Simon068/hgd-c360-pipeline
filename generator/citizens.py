@@ -74,7 +74,7 @@ def make_person(rng, fake, idx, lookups, home=None):
         "NGAY_SINH": ngay_sinh,
         "QUOC_TICH": "VN",
         "DM_DAN_TOC_ID": rng.choices(list(DAN_TOC_WEIGHTS), weights=DAN_TOC_WEIGHTS.values())[0],
-        "IS_ALIVE": "0" if rng.random() < 0.02 else "1",   # De L325: BI phan bo theo IS_ALIVE
+        "IS_ALIVE": "0" if rng.random() < 0.02 else "1",   # De Phan 3 muc 2: BI phan bo theo IS_ALIVE
         "SO_CCCD": f"0{tinh[:2]}{gender}{yy:02d}{rng.randint(0, 999999):06d}",
         "SO_CMTND": f"{rng.randint(100000000, 999999999)}" if rng.random() < 0.5 else None,
         "PHONE_NUMBER": f"09{rng.randint(0, 99999999):08d}",
@@ -92,7 +92,7 @@ def make_person(rng, fake, idx, lookups, home=None):
 
 
 def make_people(rng, fake, n, lookups, start_idx=1, start_ho=1):
-    """De L25 + L268: nhieu nguoi chung 1 MA_HO_GD, moi ho dung 1 chu ho.
+    """De muc 2.1, Phan 1 muc 3: nhieu nguoi chung 1 MA_HO_GD, moi ho dung 1 chu ho.
 
     So nguoi/ho lay deu trong config.HO_SIZE_RANGE (GIA DINH, De khong cho so lieu).
     Thanh vien dung chung dia chi thuong tru cua chu ho (truoc khi bi lam ban).
@@ -148,20 +148,20 @@ def duplicate_households(rng, people, lookups):
     for p in dup_people:
         used = {p["MA_HO_GD"]}
         group = [p]
-        n_extra = rng.choice([1, 2])                     # them 1-2 dong -> 2-3 dong (De L224)
+        n_extra = rng.choice([1, 2])                     # them 1-2 dong -> 2-3 dong (De Phan 1 muc 1)
         offsets = sorted(rng.sample(range(1, 901), n_extra))   # so ngay lui, khac nhau
         for i, days in enumerate(offsets):
             extra = dict(p, _tags=set())
             host = rng.choice(heads)                     # nhap vao 1 ho khac da co chu ho
             while host["MA_HO_GD"] in used:
                 host = rng.choice(heads)
-            used.add(host["MA_HO_GD"])                   # (MA_CD, MA_HO_GD) khong trung (De L25)
+            used.add(host["MA_HO_GD"])                   # (MA_CD, MA_HO_GD) khong trung (De muc 2.1)
             extra["MA_HO_GD"] = host["MA_HO_GD"]
             extra["ID"] = _uuid(rng)
             extra["ISCHU_HO"], extra["QH_CHU_HO"] = "0", rng.choice(["02", "03", "04"])
             extra["MA_TINH"], extra["MA_XA"] = host["MA_TINH"], host["MA_XA"]
             extra["DIA_CHI"] = host["DIA_CHI"]
-            # De L224: MODIFY_DATE khac nhau. Dong nhan ban luon cu hon dong goc;
+            # De Phan 1 muc 1: MODIFY_DATE khac nhau. Dong nhan ban luon cu hon dong goc;
             # neu cham moc 2015-01-02 thi lui them i gio de cac dong van khac nhau.
             md = p["MODIFY_DATE"] - timedelta(days=days)
             if md < floor:
@@ -198,7 +198,7 @@ def apply_business_status(rng, rows):
         r["TRANG_THAI_DUYET"] = rng.choice([1, 3, 4])
         r["_tags"].add("filter_duyet")
 
-    # De L27: dong hop le co the mang ma tang/thay doi (khong bat dau bang G)
+    # De muc 2.1: dong hop le co the mang ma tang/thay doi (khong bat dau bang G)
     for r in rows:
         if r["TYPEID"] is None and rng.random() < config.TYPEID_VALID_RATE:
             r["TYPEID"] = rng.choice(config.TYPEID_VALID_CODES)

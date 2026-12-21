@@ -1,4 +1,4 @@
--- View loc nghiep vu + khu trung theo MA_CD tren Mirror (De P2 muc 1, L278-280).
+-- View loc nghiep vu + khu trung theo MA_CD tren Mirror (De Phan 2 muc 1).
 -- Tao / cap nhat bang user DHUB:
 --   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/04_v_nhankhau_hop_le.sql
 --
@@ -6,12 +6,12 @@
 -- Dau ra  : moi MA_CD con dong hop le -> DUNG 1 dong (dong moi nhat), giu nguyen 111 cot nhu Mirror.
 --           MA_CD khong con dong hop le nao -> khong xuat hien (Near Real-time dung dieu nay de DELETE khoi C360).
 --
--- Buoc 1 - Loc nghiep vu (bieu thuc dung nguyen van De L279):
+-- Buoc 1 - Loc nghiep vu (bieu thuc dung nguyen van De Phan 2 muc 1):
 --   loai NVL(TYPEID, 'ZZ') IN ('GT','GM','GG','GK')   -> bien dong giam / dong ma
 --   loai NVL(TRANG_THAI_DUYET, 0) IN (1,3,4)          -> cho duyet / tu choi / huy
 --   NVL bat buoc: TYPEID / TRANG_THAI_DUYET NULL o rat nhieu dong. Khong NVL thi NULL NOT IN (...)
 --   ra UNKNOWN va dong do bi loai nham.
--- Buoc 2 - Khu trung (De L280): trong cac dong hop le cung MA_CD, chon 1 dong theo
+-- Buoc 2 - Khu trung (De Phan 2 muc 1): trong cac dong hop le cung MA_CD, chon 1 dong theo
 --   MODIFY_DATE giam dan -> CREATED_DATE giam dan -> ID giam dan.
 --   NULLS LAST: Oracle mac dinh dat NULL LEN DAU khi DESC -> dong thieu ngay se "thang" neu khong ghi.
 --   ROW_NUMBER (khong dung GROUP BY + MAX): MAX lay gia tri lon nhat TUNG COT rieng le, khong lay

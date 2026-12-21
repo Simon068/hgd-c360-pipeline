@@ -1,14 +1,14 @@
--- Bang dich chuan hoa C360: MOI CONG DAN (MA_CD) DUNG 1 DONG (De P2, L275).
+-- Bang dich chuan hoa C360: MOI CONG DAN (MA_CD) DUNG 1 DONG (De Phan 2).
 -- Chay 1 lan bang user DHUB:
 --   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/06_c360_table.sql
 --
 -- Du lieu do view chuan hoa (05) sinh ra; Full Load va Near Real-time cung ghi vao bang nay.
 -- Chon cot theo nhung gi De yeu cau o Phan 2 (chuan hoa) va Phan 3 (doi soat, BI, API dung lai):
 --   * Phan 2: ho ten + khong dau, ngay sinh (+ goc), so dinh danh 12 so, SDT, dan toc, quoc tich,
---             3 nhom dia chi (+ *_GOC), DQ_FLAGS                                   (L287-297)
---   * Phan 3: GIOI_TINH, IS_ALIVE (BI L325), ma cu de tra cuu (API L335),
---             SYNC_DATE + ID lam con tro phan trang (API L338)
--- Index phuc vu API (ho ten, so dinh danh, ma cu, SYNC_DATE) lam o Tuan 3 (De L334), o day chi co PK.
+--             3 nhom dia chi (+ *_GOC), DQ_FLAGS
+--   * Phan 3: GIOI_TINH, IS_ALIVE (BI), ma cu de tra cuu (API),
+--             SYNC_DATE + ID lam con tro phan trang (API)
+-- Index phuc vu API (ho ten, so dinh danh, ma cu, SYNC_DATE) lam o Tuan 3 (De Phan 3 muc 3), o day chi co PK.
 
 CREATE TABLE DHUB.C360_THONG_TIN_CA_NHAN (
     -- ===== Khoa va truy vet ve dong nguon duoc chon =====
@@ -16,35 +16,35 @@ CREATE TABLE DHUB.C360_THONG_TIN_CA_NHAN (
     MA_CD               VARCHAR2(30 BYTE)    NOT NULL,
     -- ma cu (API 1 do theo ma cu khi khong thay ma hien hanh)
     MA_CD_OLD           VARCHAR2(30 BYTE),
-    -- ho cua dong duoc chon (dong MODIFY_DATE moi nhat) -> doi soat L318
+    -- ho cua dong duoc chon (dong MODIFY_DATE moi nhat) -> dung cho doi soat Mirror <-> C360
     MA_HO_GD            VARCHAR2(30 BYTE),
     -- ID cua dong nguon duoc chon -> cung SYNC_DATE lam con tro API 4
     ID                  VARCHAR2(40 BYTE),
-    -- ===== Ho ten (L291) =====
+    -- ===== Ho ten =====
     -- da cat khoang trang thua o dau / giua / cuoi
     HO_TEN              VARCHAR2(250 BYTE),
     -- khong dau, viet hoa (API 3 tim theo cot nay)
     HO_TEN_KHONG_DAU    VARCHAR2(250 BYTE),
-    -- ===== Nhan khau (BI L325) =====
+    -- ===== Nhan khau (BI) =====
     GIOI_TINH           CHAR(1 BYTE),
     IS_ALIVE            CHAR(1 BYTE),
-    -- ===== Ngay sinh (L292) =====
+    -- ===== Ngay sinh =====
     -- 'YYYYMMDD' / 'YYYYMM' / 'YYYY'; NULL neu sai lich hoac nam ngoai khoang hop ly
     NGAY_SINH           VARCHAR2(8 BYTE),
     NGAY_SINH_GOC       NUMBER,
-    -- ===== Dinh danh, lien lac (L293-294) =====
+    -- ===== Dinh danh, lien lac =====
     -- 12 so: lay tu SO_CCCD, khong co 12 so thi xet SO_CMTND
     SO_DINH_DANH        VARCHAR2(12 BYTE),
-    -- giu CMND goc: BI can tach "chi co CMND 9 so" voi "trong" (L326)
+    -- giu CMND goc: BI can tach "chi co CMND 9 so" voi "trong"
     SO_CMTND_GOC        VARCHAR2(50 BYTE),
     -- bat dau bang 0, 10 hoac 11 so
     SO_DIEN_THOAI       VARCHAR2(11 BYTE),
-    -- ===== Danh muc (L295) =====
+    -- ===== Danh muc =====
     MA_DAN_TOC          VARCHAR2(2 CHAR),
     TEN_DAN_TOC         VARCHAR2(100 CHAR),
     MA_QUOC_TICH        VARCHAR2(2 CHAR),
     TEN_QUOC_TICH       VARCHAR2(100 CHAR),
-    -- ===== 3 nhom dia chi (L287-289): chuan (sau map) + goc (nguyen gia tri nguon) =====
+    -- ===== 3 nhom dia chi: chuan (sau map) + goc (nguyen gia tri nguon) =====
     -- Thuong tru
     MA_TINH             VARCHAR2(3 BYTE),
     MA_XA               VARCHAR2(5 BYTE),
@@ -60,11 +60,11 @@ CREATE TABLE DHUB.C360_THONG_TIN_CA_NHAN (
     MA_XA_KS            VARCHAR2(5 BYTE),
     MA_TINH_KS_GOC      VARCHAR2(5 BYTE),
     MA_XA_KS_GOC        VARCHAR2(5 BYTE),
-    -- ===== Chat luong du lieu (L297) =====
+    -- ===== Chat luong du lieu =====
     -- cac ma loi noi bang ';' (vd 'TINH_LECH_XA;SDT_LOI'); NULL = sach hoan toan
     DQ_FLAGS            VARCHAR2(1000 BYTE),
     -- ===== Dong bo =====
-    -- thoi diem dong duoc Full Load / Near Real-time ghi (API 4 L338, BI nhom 3)
+    -- thoi diem dong duoc Full Load / Near Real-time ghi (API 4, BI nhom 3)
     SYNC_DATE           DATE                 NOT NULL,
     CONSTRAINT PK_C360_THONG_TIN_CA_NHAN PRIMARY KEY (MA_CD)
 );

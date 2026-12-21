@@ -1,4 +1,4 @@
-"""Job Full Load: dong bo 4 bang nguon VSS -> bang Mirror DHUB (De P1 muc 2, L260-264).
+"""Job Full Load: dong bo 4 bang nguon VSS -> bang Mirror DHUB (De Phan 1 muc 2).
 
 Chay tu thu muc goc repo (can Java 17 + jars/ojdbc11.jar):
     python -m jobs.full_load
@@ -7,13 +7,13 @@ Chay tu thu muc goc repo (can Java 17 + jars/ojdbc11.jar):
 
 Cac buoc (xem docs/Basic_and_Detail_Design.md, Buoc 3):
   1. Lay SCN hien tai cua nguon (X); moi lan doc deu "AS OF SCN X" -> cac luong doc song song
-     cung thay 1 ban chup (De L269). Thu tu van hanh: tao Debezium Source TRUOC (doc tu SCN S),
+     cung thay 1 ban chup (De Phan 1 muc 3). Thu tu van hanh: tao Debezium Source TRUOC (doc tu SCN S),
      chay job nay SAU (X >= S), tao Sink cuoi cung -> thay doi trong [S, X] duoc phat lai
      bang upsert/delete theo khoa nen khong mat, khong trung (docs, Buoc 4).
-  2. Xoa Unique Index cua bang Mirror chinh, TRUNCATE cac bang Mirror (chay lai khong nhan doi, L264).
-  3. Doc JDBC song song theo MA_CD (L263), ghi thang sang Mirror, khong .cache()/.repartition().
-  4. Tao lai Unique Index (MA_CD, MA_HO_GD) sau khi nap (L261).
-  5. Dem so dong nguon (AS OF SCN) va Mirror, lech thi thoat ma loi 1 (L264).
+  2. Xoa Unique Index cua bang Mirror chinh, TRUNCATE cac bang Mirror (chay lai khong nhan doi).
+  3. Doc JDBC song song theo MA_CD, ghi thang sang Mirror, khong .cache()/.repartition().
+  4. Tao lai Unique Index (MA_CD, MA_HO_GD) sau khi nap.
+  5. Dem so dong nguon (AS OF SCN) va Mirror, lech thi thoat ma loi 1.
 """
 import argparse
 import os
@@ -66,7 +66,7 @@ def current_scn(conn):
 
 
 def custom_schema(conn, table):
-    """L263: cot NUMBER khong precision/scale.
+    """cot NUMBER khong precision/scale.
 
     Spark mac dinh doc thanh DECIMAL(38,10): chi con 28 chu so phan nguyen, gia tri lon hon bi tran.
     Cac cot nay o nguon la so nguyen ma hoa (ngay YYYYMMDD, co trang thai) -> doc thanh DECIMAL(38,0).
@@ -82,7 +82,7 @@ def custom_schema(conn, table):
 
 
 def ma_cd_predicates(n):
-    """L263: chia viec doc bang chinh thanh n dieu kien WHERE tren cot chuoi MA_CD.
+    """chia viec doc bang chinh thanh n dieu kien WHERE tren cot chuoi MA_CD.
 
     Spark mo 1 ket noi cho moi dieu kien, chay toi da n truy van dong thoi vao nguon.
     Yeu cau: cac dieu kien phai roi nhau va phu kin moi dong (ke ca MA_CD bat ky ky tu nao),
@@ -90,7 +90,7 @@ def ma_cd_predicates(n):
 
     Chon ORA_HASH(MA_CD, n-1) = i, i = 0..n-1:
       * ORA_HASH tra ve dung 1 gia tri trong 0..n-1 cho moi MA_CD -> roi nhau, phu kin
-        (MA_CD NOT NULL, De L25, nen khong can dieu kien rieng cho NULL)
+        (MA_CD NOT NULL, De muc 2.1, nen khong can dieu kien rieng cho NULL)
       * Bam deu tren moi ky tu -> cac luong can bang, ke ca khi moi MA_CD cung tien to '01'
       * Khong can truy van them de tinh moc nhu cach chia theo khoang gia tri
     Nguon khong co index tren MA_CD nen moi dieu kien la 1 lan quet toan bang:
@@ -129,7 +129,7 @@ def load_table(spark, src_conn, source, target, split_col, scn, args):
 
 
 def count_check(src_conn, dst_conn, pairs, scn):
-    """L264: so dong nguon (tai SCN da nap) va Mirror. Tra ve True neu khop het."""
+    """so dong nguon (tai SCN da nap) va Mirror. Tra ve True neu khop het."""
     ok = True
     print(f"\n{'Bang nguon':<26}{'Nguon':>10}{'Mirror':>10}  Ket qua")
     for source, target, _ in pairs:

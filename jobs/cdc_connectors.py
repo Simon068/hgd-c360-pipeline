@@ -1,4 +1,4 @@
-"""Dang ky / xem trang thai connector Kafka Connect (De P1 muc 3, L266-269).
+"""Dang ky / xem trang thai connector Kafka Connect (De Phan 1 muc 3).
 
 Cau hinh connector nam o docker/connect/<ten>.json; mat khau viet dang "${env:...}",
 worker Connect tu doc tu bien moi truong (xem docker-compose.yml), khong nam trong file.

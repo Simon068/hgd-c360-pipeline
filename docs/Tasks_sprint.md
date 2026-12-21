@@ -15,11 +15,12 @@
   - Xong (18/12): view danh mục, 2 bảng Map + procedure làm mới, bảng C360
   - Xong (21/12): Queue, Sync Control, Sync Log
 - [x] Viết logic chuẩn hóa dùng chung: khử trùng, lọc nghiệp vụ, map Tỉnh / Xã, làm sạch ngày sinh / SĐT / CCCD, gán `DQ_FLAGS`
-  - Xong (18/12): lọc nghiệp vụ + khử trùng (view `V_C360_NHANKHAU_HOP_LE`, đối soát L379 khớp)
+  - Xong (18/12): lọc nghiệp vụ + khử trùng (view `V_C360_NHANKHAU_HOP_LE`, đối soát số công dân theo yêu cầu nghiệm thu khớp)
   - Xong (21/12): chuẩn hóa + `DQ_FLAGS` (view `V_C360_CHUAN_HOA`), tính lại bằng Python lệch 0 ô
 - [x] Job Full Load và Trigger + Procedure cập nhật Near Real-time mỗi phút
-  - Xong (21/12): `C360_FULL_LOAD`, trigger, `C360_NEAR_REAL_TIME` + job mỗi phút; thử bằng dòng giả trên Mirror, chưa chạy với Script 2
-- [ ] Chạy script biến động để test CDC → Near Real-time C360: thêm mới, sửa, đổi `MA_CD`, xóa, chuyển trạng thái không hợp lệ
+  - Xong (21/12): `C360_FULL_LOAD`, trigger, `C360_NEAR_REAL_TIME` + job mỗi phút; thử bằng dòng giả trên Mirror
+- [x] Chạy script biến động để test CDC → Near Real-time C360: thêm mới, sửa, đổi `MA_CD`, xóa, chuyển trạng thái không hợp lệ
+  - Xong (21/12): 9 kịch bản × 100 người đúng 900/900; thêm 50.000 người mới đúng 50.000/50.000
 
 ## Tuần 3 – Đối soát, Dashboard BI, REST API
 - [ ] Job đối soát tự động giữa 3 tầng (Nguồn ↔ Mirror ↔ C360) và thống kê kết quả chuẩn hóa

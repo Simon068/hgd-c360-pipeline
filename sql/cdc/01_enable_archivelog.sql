@@ -1,4 +1,4 @@
--- Chuan bi Oracle nguon cho CDC (De P1 muc 3, L266-269): bat ARCHIVELOG + supplemental logging muc DB.
+-- Chuan bi Oracle nguon cho CDC (De Phan 1 muc 3): bat ARCHIVELOG + supplemental logging muc DB.
 -- Chay bang SYSDBA o CDB (xac thuc he dieu hanh trong container, khong can mat khau):
 --   docker exec oracle mkdir -p /opt/oracle/oradata/FREE/fra
 --   docker exec -i oracle sqlplus / as sysdba @/opt/sql/cdc/01_enable_archivelog.sql

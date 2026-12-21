@@ -184,7 +184,7 @@ def dirty_all(rng, rows, lookups, quoc_tich_rows):
         dirty_name(rng, row)
 
 def dup_so_dinh_danh(rng, rows):
-    """SUY RA TU De L335: mot so cong dan mang CCCD cua nguoi khac (2 MA_CD, 1 so dinh danh).
+    """SUY RA TU De Phan 3 muc 3: mot so cong dan mang CCCD cua nguoi khac (2 MA_CD, 1 so dinh danh).
 
     Chi lay nguoi co 1 dong, dong do khong bi loc va co CCCD 12 so, de ca nay chac chan len C360.
     """
