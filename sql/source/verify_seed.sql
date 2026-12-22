@@ -134,7 +134,10 @@ k AS (
          CASE
            WHEN dang IN ('nnttt', '0nn', 'n_nn') AND EXISTS (
                   SELECT 1 FROM vss_dm_dbhc t
-                  WHERE t.ma_cha IS NULL AND t.tinh_trang = '1' AND t.ma_dbhc <> f.cc || 'TTT'
+                  WHERE t.is_cap_xa = 0 AND t.tinh_trang = '1'
+                    AND (t.ngay_hieu_luc IS NULL OR t.ngay_hieu_luc <= SYSDATE)
+                    AND (t.ngay_het_hieu_luc IS NULL OR t.ngay_het_hieu_luc > SYSDATE)
+                    AND t.ma_dbhc <> f.cc
                     AND INSTR(';' || t.ma_dbhc_sn || ';', ';' || f.cc || ';') > 0)
              THEN DECODE(dang, 'nnttt', 'old_code', dang || '_old')
            ELSE dang
@@ -151,11 +154,17 @@ WITH v AS (
   SELECT 'MA_XA' nhom, ma_tinh tinh, ma_xa val FROM vss_ho_gd_nhankhau
   UNION ALL SELECT 'MA_XA_LH', ma_tinh_lh, ma_xa_lh FROM vss_ho_gd_nhankhau
   UNION ALL SELECT 'MA_XA_KS', ma_tinh_ks, ma_xa_ks FROM vss_ho_gd_nhankhau),
+tinh AS (
+  SELECT ma_dbhc FROM vss_dm_dbhc
+  WHERE is_cap_xa = 0 AND tinh_trang = '1'
+    AND (ngay_hieu_luc IS NULL OR ngay_hieu_luc <= SYSDATE)
+    AND (ngay_het_hieu_luc IS NULL OR ngay_het_hieu_luc > SYSDATE)),
 xa AS (
   SELECT ma_dbhc, ma_cha, ma_dbhc_sn FROM vss_dm_dbhc
-  WHERE ma_cha IS NOT NULL AND tinh_trang = '1'),
-tinh AS (
-  SELECT ma_dbhc FROM vss_dm_dbhc WHERE ma_cha IS NULL AND tinh_trang = '1'),
+  WHERE is_cap_xa = 1 AND tinh_trang = '1'
+    AND (ngay_hieu_luc IS NULL OR ngay_hieu_luc <= SYSDATE)
+    AND (ngay_het_hieu_luc IS NULL OR ngay_het_hieu_luc > SYSDATE)
+    AND ma_cha IN (SELECT ma_dbhc FROM tinh)),
 k AS (
   SELECT v.nhom, v.tinh, v.val,
          CASE WHEN LENGTH(v.val) < 5 THEN LPAD(v.val, 5, '0') ELSE v.val END ma_day_du
@@ -183,7 +192,7 @@ c AS (
   UNION ALL
   SELECT nhom, 'tinh_mismatch' FROM m
   WHERE LENGTH(val) = 5 AND tinh_cua_xa IS NOT NULL
-    AND tinh IN (SELECT ma_dbhc FROM tinh) AND tinh <> tinh_cua_xa)
+    AND tinh IN (SELECT ma_dbhc || 'TTT' FROM tinh) AND tinh <> tinh_cua_xa || 'TTT')
 SELECT nhom, ca, COUNT(*) so_dong FROM c GROUP BY nhom, ca ORDER BY nhom, ca;
 
 PROMPT
@@ -277,11 +286,48 @@ GROUP BY CASE WHEN ho_ten <> TRIM(REGEXP_REPLACE(ho_ten, ' {2,}', ' '))
 ORDER BY 1;
 
 PROMPT
-PROMPT == 12. Danh muc: dong het hieu luc (mong doi 34TTT, 00013)
-SELECT ma_dbhc, ten, tinh_trang, ngay_het_hieu_luc FROM vss_dm_dbhc WHERE tinh_trang <> '1';
+PROMPT == 12. Danh muc dia ban (CSV that, QA #3): so dong theo cap va hieu luc
+PROMPT    mong doi: 36 tinh, 3322 xa dang hieu luc; vi du cua De '34' (Thai Binh) va '00013' da het hieu luc
+COLUMN cap FORMAT A6
+COLUMN trang_thai FORMAT A14
+SELECT cap, trang_thai, COUNT(*) so_dong FROM (
+  SELECT DECODE(is_cap_xa, 0, 'tinh', 1, 'xa', 'khac') cap,
+         CASE WHEN tinh_trang = '1'
+                AND (ngay_hieu_luc IS NULL OR ngay_hieu_luc <= SYSDATE)
+                AND (ngay_het_hieu_luc IS NULL OR ngay_het_hieu_luc > SYSDATE)
+              THEN 'hieu_luc' ELSE 'het_hieu_luc' END trang_thai
+  FROM vss_dm_dbhc)
+GROUP BY cap, trang_thai ORDER BY cap, trang_thai;
+SELECT ma_dbhc, ten, tinh_trang, ngay_het_hieu_luc FROM vss_dm_dbhc
+WHERE ma_dbhc IN ('34', '00013') ORDER BY ma_dbhc, ngay_het_hieu_luc;
 
 PROMPT
-PROMPT == 13. Danh muc: VN co ID 233, dan toc co nhieu dong lich su
+PROMPT == 12b. Ca xa mo ho: ma cu nam trong MA_DBHC_SN cua >= 2 xa dang hieu luc
+PROMPT    mong doi dung 2 dong do generator them (QA #4): 00006 (so_tinh = 1), 11956 (so_tinh = 2)
+COLUMN ma_cu FORMAT A6
+COLUMN xa_moi FORMAT A20
+WITH tinh AS (
+  SELECT ma_dbhc FROM vss_dm_dbhc
+  WHERE is_cap_xa = 0 AND tinh_trang = '1'
+    AND (ngay_hieu_luc IS NULL OR ngay_hieu_luc <= SYSDATE)
+    AND (ngay_het_hieu_luc IS NULL OR ngay_het_hieu_luc > SYSDATE)),
+xa AS (
+  SELECT ma_dbhc, ma_cha, ma_dbhc_sn FROM vss_dm_dbhc
+  WHERE is_cap_xa = 1 AND tinh_trang = '1'
+    AND (ngay_hieu_luc IS NULL OR ngay_hieu_luc <= SYSDATE)
+    AND (ngay_het_hieu_luc IS NULL OR ngay_het_hieu_luc > SYSDATE)
+    AND ma_cha IN (SELECT ma_dbhc FROM tinh)),
+so AS (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 50),
+s AS (
+  SELECT x.ma_dbhc, x.ma_cha, TRIM(REGEXP_SUBSTR(x.ma_dbhc_sn, '[^;]+', 1, so.n)) ma_cu
+  FROM xa x JOIN so ON so.n <= REGEXP_COUNT(x.ma_dbhc_sn, ';') + 1)
+SELECT ma_cu, COUNT(*) so_xa_moi, COUNT(DISTINCT ma_cha) so_tinh,
+       LISTAGG(ma_dbhc || '/' || ma_cha, ',') WITHIN GROUP (ORDER BY ma_dbhc) xa_moi
+FROM s WHERE ma_cu <> ma_dbhc
+GROUP BY ma_cu HAVING COUNT(*) > 1 ORDER BY ma_cu;
+
+PROMPT
+PROMPT == 13. Danh muc: VN co ID 233; dan toc co MA nhieu dong (danh muc that: khong co dong nao)
 SELECT id, ma, ten FROM vss_dm_quoc_tich WHERE id = 233;
 SELECT ma, COUNT(*) so_dong FROM vss_dm_dantoc GROUP BY ma HAVING COUNT(*) > 1 ORDER BY ma;
 

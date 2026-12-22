@@ -13,7 +13,7 @@
 -- Tach MA_DBHC_SN bang REGEXP chi o day, tren vai tram dong danh muc, moi lan lam moi.
 -- De Phan 2 muc 2 chi cam REGEXP luc JOIN voi bang nhan khau lon.
 --
--- Ma tinh chuan 3 so: '01TTT' -> '0' || '01' = '001' (De muc 2.4).
+-- Ma tinh chuan 3 so: '01' -> '0' || '01' = '001' (De muc 2.4). Danh muc that luu ma tinh 2 so (QA #3).
 
 CREATE OR REPLACE PROCEDURE DHUB.C360_REFRESH_MAP AS
     v_so_xa NUMBER;
@@ -29,7 +29,7 @@ BEGIN
     DELETE FROM DHUB.C360_MAP_DBHC_XA;
 
     -- ================= MAP TINH =================
-    -- Ma goc cua tinh = 2 so dau cua MA_DBHC ('33TTT' -> '33'); MA_DBHC_SN cua tinh la ma 2 so.
+    -- Ma goc cua tinh = 2 so dau cua MA_DBHC ('33'); MA_DBHC_SN cua tinh la ma 2 so.
     INSERT INTO DHUB.C360_MAP_DBHC_TINH (MA_TINH_GOC, MA_TINH, NGUON_MAP)
     WITH tinh AS (
         SELECT MA_DBHC, MA_DBHC_SN FROM DHUB.V_C360_DM_TINH_HL
