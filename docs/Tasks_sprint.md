@@ -23,7 +23,9 @@
   - Xong (21/12): 9 kịch bản × 100 người đúng 900/900; thêm 50.000 người mới đúng 50.000/50.000
 
 ## Tuần 3 – Đối soát, Dashboard BI, REST API
-- [ ] Job đối soát tự động giữa 3 tầng (Nguồn ↔ Mirror ↔ C360) và thống kê kết quả chuẩn hóa
+- [x] Job đối soát tự động giữa 3 tầng (Nguồn ↔ Mirror ↔ C360) và thống kê kết quả chuẩn hóa
+  - Xong (22/12): procedure `DHUB.RECON_CHAY` ghi kết quả vào `RECON_RUN` / `RECON_KET_QUA`; dữ liệu sạch đạt hết; hai lần cố tình làm hỏng (ghi sai C360, tắt Connect) đều bị phát hiện đúng chỉ tiêu
+  - Lịch chạy tự động: gắn vào Airflow DAG ở tuần 4
 - [ ] Bảng tổng hợp / view báo cáo và 3 nhóm Dashboard BI
 - [ ] Index trên C360, REST API tra cứu (4 API + X-API-Key + Audit Log)
 
