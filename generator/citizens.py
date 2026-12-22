@@ -17,8 +17,6 @@ PERSON_COLUMNS = [
     "ISCHU_HO", "QH_CHU_HO", "TYPEID", "TRANG_THAI_DUYET", "CREATED_DATE", "MODIFY_DATE",
 ]
 
-DAN_TOC_WEIGHTS = {11: 70, 1: 15, 12: 3, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 1, 8: 1}
-
 HO = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ", "Đặng", "Bùi", "Đỗ"]
 DEM = {"1": ["Văn", "Hữu", "Đức", "Minh", "Quang", "Thành"],
        "0": ["Thị", "Ngọc", "Thu", "Thanh", "Phương", "Kim"]}
@@ -73,7 +71,7 @@ def make_person(rng, fake, idx, lookups, home=None):
         "GIOI_TINH": gender,
         "NGAY_SINH": ngay_sinh,
         "QUOC_TICH": "VN",
-        "DM_DAN_TOC_ID": rng.choices(list(DAN_TOC_WEIGHTS), weights=DAN_TOC_WEIGHTS.values())[0],
+        "DM_DAN_TOC_ID": rng.choices(lookups["dan_toc_ids"], weights=lookups["dan_toc_weights"])[0],
         "IS_ALIVE": "0" if rng.random() < 0.02 else "1",   # De Phan 3 muc 2: BI phan bo theo IS_ALIVE
         "SO_CCCD": f"0{tinh[:2]}{gender}{yy:02d}{rng.randint(0, 999999):06d}",
         "SO_CMTND": f"{rng.randint(100000000, 999999999)}" if rng.random() < 0.5 else None,

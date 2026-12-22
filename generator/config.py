@@ -7,7 +7,12 @@ Xem docs/Basic_and_Detail_Design.md, Buoc 2. Doi ty le o day, khong sua trong co
 DEFAULT_PERSONS = 1000
 DEFAULT_SEED = 42
 DEFAULT_BATCH = 5000
-DEFAULT_XA_PER_TINH = 20
+
+# Thu muc chua 3 file CSV danh muc that (DM_DBHC_*.csv, DM_DAN_TOC_*.csv, DM_QUOC_TICH_*.csv),
+# tinh tu thu muc dang chay (goc repo)
+DANH_MUC_DIR = "."
+# GIA DINH: ty le nguoi dan toc Kinh (De khong cho so lieu); cac dan toc con lai chia deu phan con lai
+DAN_TOC_KINH_RATE = 0.85
 
 # Thu tu TRUNCATE khi chay lai (bang chinh truoc, danh muc sau)
 SOURCE_TABLES = [
