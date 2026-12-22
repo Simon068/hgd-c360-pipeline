@@ -1,0 +1,2 @@
+# Script chay trong container Linux phai giu xuong dong LF (core.autocrlf tren Windows doi sang CRLF thi bash loi).
+*.sh text eol=lf
