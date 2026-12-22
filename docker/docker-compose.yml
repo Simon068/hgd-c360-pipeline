@@ -1,8 +1,11 @@
 # Moi truong local cho pipeline HGD -> Mirror -> C360.
-# May 16 GB RAM: KHONG bat tat ca cung luc. Bat theo profile:
-#   docker compose up -d                       -> chi Oracle (S1, S3, S4)
-#   docker compose --profile cdc up -d         -> + Kafka, Kafka Connect (Debezium), Kafka UI (S2, S4)
-# Cac thanh phan Spark / Airflow / BI / API se them o sprint tuong ung.
+# May 16 GB RAM (WSL gioi han 8 GB): KHONG bat tat ca cung luc. Bat theo profile:
+#   docker compose up -d                                 -> chi Oracle
+#   docker compose --profile cdc up -d                   -> + Kafka, Kafka Connect (Debezium)
+#   docker compose --profile cdc --profile ui up -d      -> + Kafka UI (chi bat khi can xem topic / LAG)
+#   docker compose --profile bi up -d --build            -> + Superset (Dashboard BI), http://localhost:8088
+#   docker compose --profile api up -d --build           -> + REST API C360, http://localhost:8000/docs
+# Airflow them vao sau, profile rieng (airflow); chi buoi demo toan trinh moi bat tat ca.
 name: hgd-c360-pipeline
 
 services:
@@ -83,7 +86,9 @@ services:
     mem_limit: 1536m
 
   kafka-ui:
-    profiles: ["cdc"]
+    # Profile rieng: chi de xem, pipeline khong can no (tiet kiem 512 MB khi khong dung).
+    # Phu thuoc kafka / connect (profile cdc) nen phai bat kem --profile cdc.
+    profiles: ["ui"]
     image: provectuslabs/kafka-ui:latest
     container_name: kafka-ui
     depends_on: [kafka, connect]
@@ -95,5 +100,43 @@ services:
       KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS: http://connect:8083
     mem_limit: 512m
 
+  superset:
+    # Dashboard BI ban gon: 1 container, metadata SQLite tren volume, khong Redis / Celery.
+    # Bat: docker compose --profile bi up -d --build   (chi can oracle, khong can cdc)
+    profiles: ["bi"]
+    build: ./superset
+    image: hgd-superset:6.1.0
+    container_name: superset
+    depends_on: [oracle]
+    ports: ["8088:8088"]
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Dat SUPERSET_SECRET_KEY trong docker/.env}
+      SUPERSET_ADMIN_USER: ${SUPERSET_ADMIN_USER:?Dat SUPERSET_ADMIN_USER trong docker/.env}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?Dat SUPERSET_ADMIN_PASSWORD trong docker/.env}
+      BI_USER: ${BI_USER:?Dat BI_USER trong docker/.env}
+      BI_PASSWORD: ${BI_PASSWORD:?Dat BI_PASSWORD trong docker/.env}
+      ORACLE_PDB: ${ORACLE_PDB:?Dat ORACLE_PDB trong docker/.env}
+    volumes:
+      - superset-home:/app/superset_home
+    mem_limit: 1536m
+
+  api:
+    # REST API tra cuu C360 (De Phan 3 muc 3): FastAPI + uvicorn, 1 tien trinh.
+    # Bat: docker compose --profile api up -d --build   (chi can oracle)
+    # Key dang ky tren may bang: python -m api.dang_ky_key (xem api/dang_ky_key.py)
+    profiles: ["api"]
+    build: ../api
+    image: hgd-c360-api:1.0
+    container_name: api
+    depends_on: [oracle]
+    ports: ["8000:8000"]
+    environment:
+      API_USER: ${API_USER:?Dat API_USER trong docker/.env}
+      API_PASSWORD: ${API_PASSWORD:?Dat API_PASSWORD trong docker/.env}
+      # trong Docker network goi Oracle theo ten service, khong qua localhost
+      API_DSN: oracle:1521/${ORACLE_PDB:?Dat ORACLE_PDB trong docker/.env}
+    mem_limit: 256m
+
 volumes:
   oracle-data:
+  superset-home:
