@@ -22,8 +22,14 @@ def parse_args():
     ap.add_argument("--persons", type=int, default=config.DEFAULT_PERSONS)
     ap.add_argument("--seed", type=int, default=config.DEFAULT_SEED)
     ap.add_argument("--batch", type=int, default=config.DEFAULT_BATCH)
-    ap.add_argument("--xa-per-tinh", type=int, default=config.DEFAULT_XA_PER_TINH)
     return ap.parse_args()
+
+
+def dbhc_types():
+    """Kieu bind danh muc dia ban: dong dau CSV co IS_LT / NGAY_HIEU_LUC rong."""
+    return [oracledb.DB_TYPE_NUMBER if c in catalogs.DBHC_NUMBER_COLS
+            else oracledb.DB_TYPE_TIMESTAMP if c in catalogs.DBHC_DATE_COLS
+            else None for c in catalogs.DBHC_COLUMNS]
 
 
 def person_types():
@@ -33,17 +39,21 @@ def person_types():
             else None for c in citizens.PERSON_COLUMNS]
 
 
-def generate(args):
-    """Sinh toan bo du lieu trong bo nho (khong can DB). Tra ve dict cac bang."""
+def generate(args, now):
+    """Sinh toan bo du lieu trong bo nho. Tra ve dict cac bang.
+
+    now: SYSDATE cua DB, moc xet danh muc dang hieu luc (cung moc voi view 01).
+    """
     config.check_distributions()
     rng = random.Random(args.seed)
     fake = Faker("vi_VN")
     fake.seed_instance(args.seed)
 
-    dbhc = catalogs.build_dbhc(args.xa_per_tinh)
-    lookups = catalogs.address_lookups(dbhc)
-    dan_toc = catalogs.build_dan_toc()
-    quoc_tich = catalogs.build_quoc_tich()
+    dbhc = catalogs.load_dbhc(now)
+    dan_toc = catalogs.load_dan_toc()
+    quoc_tich = catalogs.load_quoc_tich()
+    lookups = catalogs.address_lookups(dbhc, now)
+    lookups.update(catalogs.dan_toc_lookup(dan_toc))
 
     persons = citizens.make_people(rng, fake, args.persons, lookups)
     rows = citizens.duplicate_households(rng, persons, lookups)
@@ -66,15 +76,19 @@ def print_summary(data):
 
 def main():
     args = parse_args()
-    t0 = time.time()
-    data = generate(args)
-    t1 = time.time()
-    print(f"Sinh du lieu: {t1 - t0:.1f}s")
-
-    person_rows = [tuple(r[c] for c in citizens.PERSON_COLUMNS) for r in data["rows"]]
     with db.connect("src") as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT SYSDATE FROM dual")
+            now = cur.fetchone()[0]
+        t0 = time.time()
+        data = generate(args, now)
+        t1 = time.time()
+        print(f"Sinh du lieu: {t1 - t0:.1f}s")
+
+        person_rows = [tuple(r[c] for c in citizens.PERSON_COLUMNS) for r in data["rows"]]
         db.truncate(conn, config.SOURCE_TABLES)
-        db.insert_rows(conn, "VSS.VSS_DM_DBHC", catalogs.DBHC_COLUMNS, data["dbhc"], args.batch)
+        db.insert_rows(conn, "VSS.VSS_DM_DBHC", catalogs.DBHC_COLUMNS, data["dbhc"], args.batch,
+                       types=dbhc_types())
         db.insert_rows(conn, "VSS.VSS_DM_DANTOC", catalogs.DANTOC_COLUMNS, data["dan_toc"], args.batch)
         db.insert_rows(conn, "VSS.VSS_DM_QUOC_TICH", catalogs.QUOC_TICH_COLUMNS, data["quoc_tich"], args.batch)
         db.insert_rows(conn, "VSS.VSS_HO_GD_NHANKHAU", citizens.PERSON_COLUMNS, person_rows,
