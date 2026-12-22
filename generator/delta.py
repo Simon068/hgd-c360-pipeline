@@ -80,11 +80,13 @@ def load_state(conn):
         dbhc = cur.fetchall()
         cur.execute("SELECT ID, MA, TEN FROM VSS.VSS_DM_QUOC_TICH")
         quoc_tich = cur.fetchall()
+        cur.execute(f"SELECT {', '.join(catalogs.DANTOC_COLUMNS)} FROM VSS.VSS_DM_DANTOC")
+        dan_toc = cur.fetchall()
         # Moc thoi gian lay tu DB (cung dong ho voi SYSDATE trong apply()),
         # khong dung gio may Python: lech mui gio se lam dong "moi hon" thanh cu hon.
         cur.execute("SELECT SYSDATE FROM dual")
         db_now = cur.fetchone()[0]
-    return rows, dbhc, quoc_tich, db_now
+    return rows, dbhc, quoc_tich, dan_toc, db_now
 
 
 def next_numbers(rows):
@@ -325,8 +327,9 @@ def main():
 
     t0 = time.time()
     with db.connect("src") as conn:
-        rows, dbhc, quoc_tich, db_now = load_state(conn)
-        lookups = catalogs.address_lookups(dbhc)
+        rows, dbhc, quoc_tich, dan_toc, db_now = load_state(conn)
+        lookups = catalogs.address_lookups(dbhc, db_now)
+        lookups.update(catalogs.dan_toc_lookup(dan_toc))
         next_cd, next_ho = next_numbers(rows)
         actions = [a for a in plan(rng, rows, lookups, args.n) if a["kich_ban"] in only]
         people = []

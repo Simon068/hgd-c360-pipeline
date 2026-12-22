@@ -36,7 +36,8 @@ COMMENT ON COLUMN DHUB.C360_MAP_DBHC_TINH.NGUON_MAP   IS 'HIEN_HANH / SAP_NHAP /
 
 -- C360_MAP_DBHC_XA: ma xa goc -> ma xa hien hanh + tinh cua xa do
 --   vd '00004' -> '00004','001' (HIEN_HANH); '00013' -> '00004','001' (SAP_NHAP);
---      '00028' -> NULL,'001' (MO_HO cung tinh); '12470' -> NULL,NULL (MO_HO khac tinh)
+--      '00006' -> NULL,'001' (MO_HO cung tinh); '11956' -> NULL,NULL (MO_HO khac tinh)
+--   (2 ca MO_HO do generator them vao danh muc that, QA #4)
 -- MA_TINH o day dung cho quy tac "uu tien Tinh theo Xa" va co TINH_LECH_XA (De Phan 2 muc 2).
 CREATE TABLE DHUB.C360_MAP_DBHC_XA (
     MA_XA_GOC     VARCHAR2(5 BYTE)  NOT NULL,
