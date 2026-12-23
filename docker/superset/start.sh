@@ -33,7 +33,9 @@ with zipfile.ZipFile("/tmp/dashboard.zip", "w") as z:
             continue
         text = p.read_text(encoding="utf-8")
         if p.parent.name == "databases":
-            # json.dumps -> chuoi YAML trong ngoac kep, mat khau co ky tu dac biet van dung
+            # json.dumps -> chuoi YAML trong ngoac kep, chi an toan voi ky tu dac biet cua YAML.
+            # URI khong ma hoa URL (giong dong set-database-uri ben duoi): BI_PASSWORD khong duoc
+            # chua ky tu dac biet cua URL (@ : / % # ?), neu co thi ket noi sai va Superset khong len
             text = re.sub(r"(?m)^sqlalchemy_uri: .*$", lambda m: "sqlalchemy_uri: " + json.dumps(uri), text)
         z.writestr("dashboard_export/" + p.relative_to(src).as_posix(), text)
 PY

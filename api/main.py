@@ -65,7 +65,7 @@ def do_ma(ds):
         if not rows:
             kq[ma] = {"ma": ma, "trang_thai": 404}
             continue
-        # dung o tang dau tien tim thay; tang 1 la PK nen toi da 1 nguoi
+        # SQL tra ve ca 3 tang, o day chon tang dau tien tim thay; tang 1 la PK nen toi da 1 nguoi
         tang = min(r["TANG"] for r in rows)
         chon = [{k: v for k, v in r.items() if k != "TANG"} for r in rows if r["TANG"] == tang]
         if len(chon) == 1:
