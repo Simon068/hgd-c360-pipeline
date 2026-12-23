@@ -9,6 +9,8 @@ RUN . /app/.venv/bin/activate && uv pip install --no-cache-dir oracledb==26.2.0
 # /app/pythonpath nam trong PYTHONPATH cua image -> superset_config.py duoc nap tu dong
 COPY superset_config.py /app/pythonpath/superset_config.py
 COPY --chmod=755 start.sh /app/docker/start.sh
+# Dashboard da export (YAML), start.sh nap vao lan dau tren volume moi
+COPY dashboard /app/docker/dashboard_export
 
 USER superset
 CMD ["/app/docker/start.sh"]

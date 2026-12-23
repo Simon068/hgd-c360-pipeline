@@ -1,0 +1,97 @@
+table_name: v_bi_dq_tinh
+main_dttm_col: null
+currency_code_column: null
+description: null
+default_endpoint: null
+offset: 0
+cache_timeout: null
+catalog: null
+schema: dhub
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+folders: null
+uuid: 9cf74960-892f-4b28-ada7-572599810bf2
+metrics:
+- metric_name: count
+  verbose_name: COUNT(*)
+  metric_type: count
+  expression: COUNT(*)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+columns:
+- column_name: TEN_TINH
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(200 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: MA_TINH
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(16 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TY_LE_LOI
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: BINARY_DOUBLE
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TONG_DONG
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_DONG_LOI
+  verbose_name: null
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+version: 1.0.0
+database_uuid: a05370d0-20f7-4557-a868-a1d8c2ce2484

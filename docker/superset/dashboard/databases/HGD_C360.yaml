@@ -1,0 +1,18 @@
+database_name: HGD_C360
+sqlalchemy_uri: oracle://BI_RO:XXXXXXXXXX@oracle:1521/?service_name=FREEPDB1
+cache_timeout: null
+expose_in_sqllab: true
+allow_run_async: false
+allow_ctas: false
+allow_cvas: false
+allow_dml: false
+allow_file_upload: false
+extra:
+  metadata_params: {}
+  engine_params: {}
+  metadata_cache_timeout: {}
+  schemas_allowed_for_file_upload: []
+impersonate_user: false
+configuration_method: sqlalchemy_form
+uuid: a05370d0-20f7-4557-a868-a1d8c2ce2484
+version: 1.0.0

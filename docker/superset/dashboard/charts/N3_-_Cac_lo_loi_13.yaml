@@ -1,0 +1,29 @@
+slice_name: N3 - Cac lo loi
+description: null
+certified_by: null
+certification_details: null
+viz_type: table
+params:
+  viz_type: table
+  query_mode: raw
+  all_columns:
+  - BAT_DAU
+  - KET_THUC
+  - LOAI
+  - SO_KHOA
+  - LOI
+  order_by_cols:
+  - '["BAT_DAU", false]'
+  adhoc_filters:
+  - expressionType: SIMPLE
+    subject: TRANG_THAI
+    operator: ==
+    comparator: LOI
+    clause: WHERE
+  row_limit: 1000
+  datasource: 5__table
+query_context: null
+cache_timeout: null
+uuid: a922315b-8a4b-4f14-9202-a8b320ab6ca1
+version: 1.0.0
+dataset_uuid: e5dd6487-21e3-4feb-9874-f4b49e4c29ea

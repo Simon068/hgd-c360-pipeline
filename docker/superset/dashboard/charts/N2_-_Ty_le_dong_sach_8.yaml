@@ -1,0 +1,27 @@
+slice_name: N2 - Ty le dong sach (%)
+description: null
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  viz_type: big_number_total
+  metric:
+    expressionType: SIMPLE
+    column:
+      column_name: TY_LE
+    aggregate: SUM
+    label: SUM(TY_LE)
+  adhoc_filters:
+  - expressionType: SIMPLE
+    subject: CO_LOI
+    operator: ==
+    comparator: SACH_HOAN_TOAN
+    clause: WHERE
+  y_axis_format: .2f
+  subheader: '% dong C360 khong mang co loi nao'
+  datasource: 3__table
+query_context: null
+cache_timeout: null
+uuid: 301807c6-cf88-46f8-ba70-251e0db24e11
+version: 1.0.0
+dataset_uuid: cbd1b398-fc1f-42e0-a451-93e6c16a5c62

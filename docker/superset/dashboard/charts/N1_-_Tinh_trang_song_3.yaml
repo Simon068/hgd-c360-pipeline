@@ -1,0 +1,27 @@
+slice_name: N1 - Tinh trang song
+description: null
+certified_by: null
+certification_details: null
+viz_type: pie
+params:
+  viz_type: pie
+  groupby:
+  - TINH_TRANG_SONG
+  metric:
+    expressionType: SIMPLE
+    column:
+      column_name: SO_NGUOI
+    aggregate: SUM
+    label: SUM(SO_NGUOI)
+  adhoc_filters: []
+  row_limit: 100
+  show_labels: true
+  label_type: key_value_percent
+  number_format: ',d'
+  show_legend: true
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: e2af1122-8814-4963-a185-cd87ccd0a002
+version: 1.0.0
+dataset_uuid: 41b7cfc1-08da-4b86-b5d6-8b94fa168df1
