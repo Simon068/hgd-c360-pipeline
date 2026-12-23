@@ -10,7 +10,7 @@
 --   DELETE + INSERT roi COMMIT 1 lan: nho doc nhat quan cua Oracle, phien khac chi thay
 --   ban CU (truoc COMMIT) hoac ban MOI (sau COMMIT), khong bao gio thay bang rong.
 --
--- Tach MA_DBHC_SN bang REGEXP chi o day, tren vai tram dong danh muc, moi lan lam moi.
+-- Tach MA_DBHC_SN bang REGEXP chi o day, tren vai nghin dong danh muc dang hieu luc, moi lan lam moi.
 -- De Phan 2 muc 2 chi cam REGEXP luc JOIN voi bang nhan khau lon.
 --
 -- Ma tinh chuan 3 so: '01' -> '0' || '01' = '001' (De muc 2.4). Danh muc that luu ma tinh 2 so (QA #3).

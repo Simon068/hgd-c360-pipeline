@@ -74,7 +74,10 @@ def add_mo_ho(rows, now):
         owners = [m for m, r in xa.items() if old in (r["MA_DBHC_SN"] or "").split(";") and m != old]
         if len(owners) != 1 or target not in xa or target in owners:
             raise ValueError(f"MO_HO_THEM ({old}, {target}) khong con hop voi CSV, chon lai cap ma")
-        xa[target]["MA_DBHC_SN"] = f"{xa[target]['MA_DBHC_SN']};{old}"
+        # xa dich co the de trong MA_DBHC_SN (CSV co vai xa nhu vay): khi do chi ghi ma cu,
+        # khong noi chuoi de tranh ghi 'None;...' xuong nguon
+        sn = xa[target]["MA_DBHC_SN"]
+        xa[target]["MA_DBHC_SN"] = f"{sn};{old}" if sn else old
     return rows
 
 
