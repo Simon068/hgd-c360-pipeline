@@ -288,6 +288,8 @@ ORDER BY 1;
 PROMPT
 PROMPT == 12. Danh muc dia ban (CSV that, QA #3): so dong theo cap va hieu luc
 PROMPT    mong doi: 36 tinh, 3322 xa dang hieu luc; vi du cua De '34' (Thai Binh) va '00013' da het hieu luc
+PROMPT    luu y: CSV ghi IS_CAP_XA = 1 cho moi dong HET hieu luc, ke ca tinh cu ('34') va huyen cu,
+PROMPT    nen nhom 'xa / het_hieu_luc' gom ca tinh, huyen cu; chi cac dong hieu_luc phan cap dung theo IS_CAP_XA
 COLUMN cap FORMAT A6
 COLUMN trang_thai FORMAT A14
 SELECT cap, trang_thai, COUNT(*) so_dong FROM (
