@@ -27,7 +27,7 @@
   - Xong (22/12): procedure `DHUB.RECON_CHAY` ghi kết quả vào `RECON_RUN` / `RECON_KET_QUA`; dữ liệu sạch đạt hết; hai lần cố tình làm hỏng (ghi sai C360, tắt Connect) đều bị phát hiện đúng chỉ tiêu
   - Lịch chạy tự động: gắn vào Airflow DAG ở tuần 4
 - [x] Bảng tổng hợp / view báo cáo và 3 nhóm Dashboard BI
-  - Xong (23/12): 5 view `V_BI_*` (user chỉ đọc `BI_RO`), dashboard Superset 13 biểu đồ / 3 nhóm, làm mới 60 giây; export trong `docker/superset/dashboard/`, dựng volume mới tự nạp; sau Script 2 tổng nhóm 1 khớp C360 (97.671)
+  - Xong (23/12): 5 view `V_BI_*` (user chỉ đọc `BI_RO`), dashboard Superset 13 biểu đồ / 3 nhóm, làm mới 60 giây; export trong `docker/superset/dashboard/`, volume chưa nạp lần nào thì tự nạp khi khởi động; sau Script 2 tổng nhóm 1 khớp C360 (97.671)
 - [x] Index trên C360, REST API tra cứu (4 API + X-API-Key + Audit Log)
   - Xong (23/12): 4 index trên C360, 4 API + X-API-Key (lưu SHA-256, phân quyền theo scope) + Audit Log ghi bất đồng bộ; kế hoạch thực thi của cả 4 API đều đi index; đối chiếu manifest Script 2 qua API đạt 65/65
 
