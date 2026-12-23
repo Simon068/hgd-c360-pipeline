@@ -1,6 +1,6 @@
 # Basic & Detail Design — Pipeline HGD → C360 → BI & API
 
-Cập nhật: 22/12.
+Cập nhật: 23/12.
 
 ---
 
@@ -32,7 +32,7 @@ Nét liền: đã làm. Nét đứt: chưa làm
 | CDC | Debezium 3.7.1 + Kafka 3.7.1 |
 | C360 | SQL / PL/SQL trong Oracle |
 | BI | Apache Superset (Docker, profile `bi`) đọc view trong Oracle |
-| API | Chưa chốt công cụ |
+| API | FastAPI + uvicorn, driver `oracledb` (Docker, profile `api`) |
 | Điều phối | Airflow |
 | Hạ tầng | Docker Compose |
 
@@ -47,9 +47,10 @@ sql/cdc/         chuẩn bị Oracle cho CDC
 sql/mirror/      bảng Mirror
 sql/c360/        chuẩn hóa C360
 sql/recon/       đối soát
-sql/bi/          view phục vụ Dashboard BI   (đang làm)
-docker/superset/ image và cấu hình Superset, file export dashboard   (đang làm)
-api/             REST API   (chưa làm)
+sql/bi/          view phục vụ Dashboard BI
+docker/superset/ image và cấu hình Superset, file export dashboard
+sql/api/         user, index trên C360, bảng API key và Audit Log cho REST API
+api/             REST API
 airflow/dags/    DAG lập lịch   (chưa làm)
 docs/            thiết kế, task, QA
 ```
@@ -224,7 +225,7 @@ Chạy trọn luồng bằng Script 2 (21/12): 900 người của 9 kịch bản
 
 ## Bước 7. BI và API
 
-### 7.1 Dashboard BI — `sql/bi/`, `docker/superset/` (đang làm)
+### 7.1 Dashboard BI — `sql/bi/`, `docker/superset/`
 Đề Phần 3 mục 2: tạo Data Mart hoặc View, nối công cụ BI, dựng 3 nhóm biểu đồ. Khi nghiệm thu, sau 1–2 phút kể từ lúc đẩy biến động, báo cáo BI phải cập nhật đúng (Đề mục 5).
 
 **Chọn View, không dùng bảng tổng hợp.** Bảng tổng hợp cần một job làm mới, và độ trễ của job đó cộng thêm vào thời gian 1–2 phút. View tính lại mỗi lần được truy vấn nên luôn khớp với C360. C360 khoảng 100.000 dòng, gộp nhóm trực tiếp vẫn nhanh. View đọc C360 và Sync Log, không đọc Mirror.
@@ -277,11 +278,15 @@ Các view đã gộp sẵn, nên mọi metric dùng `SUM` của cột số, khô
 **Triển khai Superset** (`docker/superset/`)
 - Một container, profile `bi` trong compose. Image tự build từ `apache/superset:6.1.0` (`Dockerfile`), thêm driver `oracledb` (thin mode, không cần Oracle Client). Metadata lưu SQLite trên volume `superset-home`, không dùng Redis hay Celery. RAM đo được lúc rảnh: khoảng 250 MB.
 - Superset 6.1 dùng SQLAlchemy 1.4, dialect Oracle của bản này gọi module `cx_Oracle`. `superset_config.py` đăng ký `oracledb` dưới tên `cx_Oracle`, theo cách tài liệu python-oracledb hướng dẫn cho SQLAlchemy 1.4.
-- `start.sh` chạy mỗi lần khởi động và chạy lại được nhiều lần: nâng cấp metadata, tạo admin (`SUPERSET_ADMIN_USER` / `SUPERSET_ADMIN_PASSWORD`), khai báo kết nối `HGD_C360` bằng user chỉ đọc, rồi chạy web server ở cổng 8088.
+- `start.sh` chạy mỗi lần khởi động và chạy lại được nhiều lần: nâng cấp metadata, tạo admin (`SUPERSET_ADMIN_USER` / `SUPERSET_ADMIN_PASSWORD`), nạp dashboard đã export (chỉ lần đầu, xem dưới), khai báo kết nối `HGD_C360` bằng user chỉ đọc, rồi chạy web server ở cổng 8088.
 - **Đáp ứng yêu cầu 1–2 phút:** tắt cache dữ liệu (`DATA_CACHE_CONFIG` là `NullCache`), nên mỗi lần làm mới đều đọc số mới từ view (mỗi view khoảng 0,03–0,35 giây). Dashboard tự làm mới mỗi 60 giây. Tổng độ trễ = CDC (khoảng 10 giây) + job C360 (tối đa 1 phút) + chu kỳ làm mới dashboard (tối đa 1 phút).
 - Kết nối Oracle bằng user `BI_RO`, chỉ có quyền `SELECT` trên 5 view `V_BI_*`. Tên và mật khẩu lấy từ `BI_USER` / `BI_PASSWORD` trong `docker/.env`. User tạo bằng `sql/bi/00_bi_user.sql` (SYS), quyền cấp ở cuối `sql/bi/01_bi_views.sql`. Superset không ghi được vào C360.
 - **Kiểu số trong view:** cột tỷ lệ và thời gian có phần thập phân được ép sang `BINARY_DOUBLE`. Kiểu `NUMBER` có phần lẻ được driver trả về dạng `Decimal`, Superset gửi sang trình duyệt thành chuỗi (`'55.06'`), và khi sắp xếp theo chuỗi thì `'100'` đứng trước `'53.17'`.
-- Dashboard export ra `docker/superset/` để dựng lại được (chưa làm).
+- **Export dashboard để dựng lại trên máy khác:** `docker/superset/dashboard/` là bản export dạng YAML của Superset (1 dashboard, 13 biểu đồ, 5 dataset, 1 kết nối DB), được chép vào image.
+  - `start.sh` chỉ nạp bản export **một lần** trên mỗi volume, đánh dấu bằng file `.dashboard_imported`. Khởi động lại không ghi đè những gì đã sửa trên giao diện.
+  - Bản export do Superset che mật khẩu (`XXXXXXXXXX`), nhưng lệnh import đòi mật khẩu thật khi tạo kết nối mới. Vì vậy `start.sh` đóng gói một bản tạm trong container, thay dòng `sqlalchemy_uri` bằng URI ghép từ biến môi trường, import xong thì xóa ngay (lỗi giữa chừng cũng xóa). Repo không chứa mật khẩu.
+  - Bước import phải chạy trước `set-database-uri`: nếu kết nối được tạo trước thì mang mã `uuid` khác bản export, import sẽ trùng tên kết nối.
+  - Sửa dashboard trên giao diện xong thì export lại vào thư mục này để repo khớp với dashboard.
 
 **Kiểm chứng 22/12**
 - Cả 13 biểu đồ chạy được trên Oracle qua API dữ liệu của Superset. Tổng số người của các biểu đồ nhóm 1 đều bằng 99.499 = số dòng C360.
@@ -289,8 +294,54 @@ Các view đã gộp sẵn, nên mọi metric dùng `SUM` của cột số, khô
 - **Biến động đủ 4 loại của Đề mục 5** (Script 2: 20 người mới, 5 bổ sung CCCD, 5 sửa mã xã, 5 đổi `MA_CD`, 5 chuyển trạng thái bị loại, 5 xóa hẳn): 45/45 đúng theo manifest. Đối soát sau đó đạt. Số liệu view BI: tổng 99.499 → 99.508 (+19 người mới hợp lệ − 10), `KHONG_SO_DINH_DANH` 19.707 → 19.704, `XA_KHONG_MAP` 11.347 → 11.342. Lô Near Real-time: 50 khóa, 34 MERGE, 15 DELETE.
 - **Thời gian:** ghi nguồn lúc 10:59:35 → Queue có 50 khóa trước 10:59:46 → job chạy lúc 11:00:32 → view BI đổi lúc 11:00:40, tức **khoảng 65 giây**. Lần này job vừa chạy xong trước khi ghi nên phải chờ gần trọn 1 phút. Cộng thêm chu kỳ làm mới dashboard (tối đa 60 giây) thì trường hợp xấu nhất khoảng 2 phút.
 
-### 7.2 REST API — `api/` (chưa làm)
-API 4 endpoint đọc C360, xác thực `X-API-Key`, ghi Audit Log.
+**Kiểm chứng 23/12** (dữ liệu dựng lại bằng danh mục thật)
+- Sau đợt Script 2 cùng ngày (xem 7.2): cả 13 biểu đồ chạy được, tổng số người nhóm 1 bằng 97.671 = số dòng C360.
+- **Dựng lại trên máy khác:** chạy image mới trên một volume trống (container tạm, cổng 8089). Dashboard `HGD C360` tự được nạp; 13/13 biểu đồ chạy bằng kết nối mật khẩu thật, số liệu giống bản gốc; file tạm đã bị xóa. Khởi động lại thì không nạp lần 2.
+- Container thật chạy lại bằng image mới: nạp một lần trên volume đang dùng, 13/13 biểu đồ chạy, dashboard cũ vẫn còn.
+
+### 7.2 REST API — `api/`, `sql/api/`
+Đề Phần 3 mục 3: bộ index trên C360 và 4 API tra cứu cho hệ thống nội bộ, xác thực `X-API-Key`, Audit Log ghi bất đồng bộ theo lô. Khi nghiệm thu, sau 1–2 phút kể từ lúc đẩy biến động, API phải trả dữ liệu mới, và tra cứu đơn lẻ không được quét full bảng (Đề mục 5).
+
+**Các API** (`api/main.py`, câu SQL ở `api/queries.py`). Tên trường trả về theo Đề: `MA_SO_BHXH` là `MA_CD`, `MA_SO_BHXH_CU` là `MA_CD_OLD`; các trường khác giữ tên cột C360.
+
+| API | Đường dẫn | Scope | Cách làm |
+|---|---|---|---|
+| 1. Tra cứu theo mã | `GET /api/v1/ca-nhan/{ma}` | `tra_cuu` | Dò 3 tầng trong 1 câu SQL (`UNION ALL`): `MA_CD` → `MA_CD_OLD` → `SO_DINH_DANH`, dừng ở tầng đầu tiên có kết quả. Không tìm thấy: 404. Tầng đó khớp từ 2 người trở lên: 409 kèm danh sách ứng viên, không tự chọn |
+| 2. Tra cứu theo lô | `POST /api/v1/ca-nhan/tra-cuu-lo` | `tra_cuu_lo` | Tối đa 1.000 mã, quá thì 422. Bỏ mã trùng, mỗi mã trả kết quả riêng như API 1 (200 / 404 / 409) |
+| 3. Tìm theo họ tên + ngày sinh | `GET /api/v1/ca-nhan/tim-kiem` | `tim_kiem` | Bỏ dấu họ tên nhập vào bằng đúng biểu thức `HO_TEN_KHONG_DAU` của view 05, viết bằng SQL để hai bên không lệch. Ngày sinh `YYYY` / `YYYYMM` / `YYYYMMDD`, khớp khi một bên là phần đầu của bên kia (nhập `19950815` khớp cả người chỉ có `1995` trên DB). Tối đa 100 dòng, có cờ `con_nua` |
+| 4. Bản ghi thay đổi | `GET /api/v1/ca-nhan/thay-doi` | `thay_doi` | Con trỏ là cặp `(SYNC_DATE, ID)` của dòng cuối trang, mã hóa base64. Chỉ trả dòng có `SYSDATE - SYNC_DATE >= 120 giây`. Hết dữ liệu vẫn trả lại con trỏ, lần sau gọi tiếp để lấy phần mới phát sinh |
+
+**Index** (`sql/api/01_c360_indexes.sql`): mỗi cách tra cứu có một index.
+
+| Cách tra | Index |
+|---|---|
+| API 1 / 2, tầng `MA_CD` | `PK_C360_THONG_TIN_CA_NHAN` (có sẵn ở file 06) |
+| API 1 / 2, tầng `MA_CD_OLD` | `IX_C360_MA_CD_OLD` |
+| API 1 / 2, tầng `SO_DINH_DANH` | `IX_C360_SO_DINH_DANH` |
+| API 3 | `IX_C360_TEN_NGAY_SINH (HO_TEN_KHONG_DAU, NGAY_SINH)` |
+| API 4 | `IX_C360_SYNC_DATE_ID (SYNC_DATE, ID)`: đọc theo đúng thứ tự index, đủ trang thì dừng |
+
+**Thiết kế**
+- **Con trỏ cần cả `ID`:** Full Load ghi cùng một `SYNC_DATE` cho cả bảng, chỉ dùng `SYNC_DATE` thì không phân trang được. Điều kiện trang sau viết là `SYNC_DATE >= :sd AND (SYNC_DATE > :sd OR ID > :id)`, để Oracle vẫn đi index.
+- **Độ trễ an toàn 120 giây** (`API_DO_TRE_GIAY`): lô Near Real-time đang ghi dở chưa COMMIT thì chưa ai thấy. Nếu trả ngay các dòng mới nhất, con trỏ sẽ vượt qua những dòng sắp commit và bỏ sót chúng mãi mãi. Chờ 120 giây thì lô đó đã commit xong.
+- **Số tham số trong `IN (...)`:** làm tròn lên 1 / 10 / 100 / 1.000 (điền thêm bằng mã cuối), nên chỉ có 4 câu SQL khác nhau và Oracle dùng lại execution plan. 1.000 cũng là giới hạn phần tử của `IN` trong Oracle (ORA-01795), trùng giới hạn lô của Đề.
+- **Xác thực:** header `X-API-Key` được băm SHA-256 rồi tìm trong `DHUB.API_KEY` (chỉ lưu mã băm, `TRANG_THAI = 1`). Thiếu hoặc sai key: 401. Key không có scope của API: 403. Key gốc chỉ nằm trong `docker/.env` (`API_KEY_DEMO` đủ 4 scope, `API_KEY_TRA_CUU` chỉ API 1). Đăng ký bằng `python -m api.dang_ky_key`, thu hồi bằng cách đặt `TRANG_THAI = 0`.
+- **Audit Log bất đồng bộ theo lô** (`api/audit.py`): middleware đưa bản ghi vào hàng đợi trong bộ nhớ rồi trả lời ngay. Một luồng nền cứ 2 giây ghi xuống `DHUB.API_AUDIT_LOG` theo lô tối đa 500 dòng, mỗi lô một lần COMMIT.
+  - Ghi cả những lần bị từ chối (401 / 403 / 422). API 2 ghi mỗi mã một dòng, để tra được ai đã tra cứu ai.
+  - Đổi lại: tiến trình API bị kill đột ngột thì mất tối đa khoảng 2 giây audit. Tắt bình thường thì ghi nốt phần còn lại.
+  - Hàng đợi đầy (50.000 dòng, khi DB chậm) thì bỏ dòng mới, không để audit làm chậm API.
+- **User Oracle riêng** (`sql/api/00_api_user.sql`, `02_api_tables.sql`): chỉ `SELECT` C360 và `API_KEY`, chỉ `INSERT` Audit Log; không sửa được C360 hay Mirror. Pool tối đa 4 kết nối.
+- **Chống OOM:** API 2 tối đa 1.000 mã, API 3 tối đa 100 dòng, API 4 tối đa 1.000 dòng mỗi trang.
+- **Triển khai:** container `api` (profile `api`, image `python:3.11-slim`, giới hạn 256 MB, chạy bằng user `nobody`), cổng 8000, tài liệu tương tác ở `/docs`. Driver dùng API đồng bộ vì bản async lỗi trên Windows (gặp 22/12); FastAPI chạy các hàm `def` trong nhóm luồng riêng nên vẫn phục vụ được nhiều yêu cầu cùng lúc.
+
+**Kiểm chứng 23/12** (dữ liệu dựng lại bằng danh mục thật)
+- **Từng tình huống:** không có key 401, thiếu scope 403; tra theo `MA_SO_BHXH` và `SO_DINH_DANH` đều 200; số định danh trùng 2 người trả 409 kèm 2 ứng viên; mã không tồn tại 404; lô 1.000 mã 170 ms, lô 1.001 mã 422; tìm họ tên có dấu và không dấu viết thường đều ra; ngày sinh sai dạng 422; 2 trang liên tiếp của API 4 nối đúng thứ tự. Audit Log ghi đủ 1.016 dòng cho các lần gọi trên.
+- **Execution plan** (`EXPLAIN PLAN` đúng câu SQL của API): cả 5 câu (API 1, API 2 với 1.000 mã, API 3, API 4 trang đầu và trang sau) đều là `INDEX UNIQUE SCAN` / `INDEX RANGE SCAN`, không có `TABLE ACCESS FULL`.
+- **End-to-end** (Script 2: 20 người mới, 9 kịch bản × 5 người): gọi API cho từng dòng manifest, 65/65 đúng kết quả mong đợi.
+  - Người đổi mã: tra bằng mã cũ ra tầng `MA_SO_BHXH_CU`, trả về người mang mã mới. Trước đợt này C360 chưa có `MA_CD_OLD` nào, nên tầng này chỉ thử được ở bước end-to-end.
+  - Người bị xóa hoặc chuyển trạng thái bị loại: 404.
+  - API 4, đọc từ con trỏ lấy trước lúc đẩy: trả đủ 54 bản ghi vừa thay đổi.
+  - Lô Near Real-time chạy khoảng 6 giây sau khi nguồn ghi xong (70 khóa, 54 MERGE, 15 DELETE). Đối soát sau đó đạt (lần 82: 206 chỉ tiêu đạt, 0 lệch; C360 97.671 dòng).
 
 ## Bước 8. Điều phối — `airflow/dags/` (chưa làm)
 Đưa các job lên DAG: lịch chạy, tham số, retry.

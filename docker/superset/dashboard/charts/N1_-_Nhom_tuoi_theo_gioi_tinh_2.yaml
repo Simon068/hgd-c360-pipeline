@@ -1,0 +1,33 @@
+slice_name: N1 - Nhom tuoi theo gioi tinh
+description: null
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  row_limit: 10000
+  y_axis_format: ',d'
+  show_value: true
+  show_legend: true
+  rich_tooltip: true
+  xAxisLabelRotation: 0
+  adhoc_filters: []
+  groupby:
+  - GIOI_TINH
+  x_axis: NHOM_TUOI
+  metrics:
+  - expressionType: SIMPLE
+    column:
+      column_name: SO_NGUOI
+    aggregate: SUM
+    label: SUM(SO_NGUOI)
+  stack: Stack
+  only_total: true
+  x_axis_sort: NHOM_TUOI
+  x_axis_sort_asc: true
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: cd6c5b9a-11db-4baa-b2ff-d148b326adfd
+version: 1.0.0
+dataset_uuid: 41b7cfc1-08da-4b86-b5d6-8b94fa168df1

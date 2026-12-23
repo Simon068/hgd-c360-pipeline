@@ -1,0 +1,30 @@
+slice_name: N2 - Ty le loi theo tinh (%)
+description: null
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  row_limit: 10000
+  y_axis_format: .2f
+  show_value: true
+  show_legend: true
+  rich_tooltip: true
+  xAxisLabelRotation: 45
+  adhoc_filters: []
+  groupby: []
+  x_axis: TEN_TINH
+  metrics:
+  - expressionType: SIMPLE
+    column:
+      column_name: TY_LE_LOI
+    aggregate: SUM
+    label: SUM(TY_LE_LOI)
+  x_axis_sort: SUM(TY_LE_LOI)
+  x_axis_sort_asc: false
+  datasource: 4__table
+query_context: null
+cache_timeout: null
+uuid: 872aa6f8-1782-4bb7-8dcb-270d08031017
+version: 1.0.0
+dataset_uuid: 9cf74960-892f-4b28-ada7-572599810bf2
