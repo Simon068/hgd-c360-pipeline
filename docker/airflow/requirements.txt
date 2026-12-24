@@ -1,0 +1,5 @@
+# Them vao image Airflow, cung phien ban voi requirements.txt o goc repo.
+# requests, python-dotenv da co san trong image.
+pyspark==3.5.10
+oracledb==26.2.0
+confluent-kafka==2.16.2
