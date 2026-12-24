@@ -92,8 +92,6 @@ BEGIN
     -- Moi ma goc 1 dong, kem cac so lieu de quyet dinh NGUON_MAP:
     --   LA_HIEN_HANH   = 1 neu ma goc chinh la 1 xa dang hieu luc
     --   TINH_HIEN_HANH = tinh ('01', MA_CHA) cua chinh xa do, neu LA_HIEN_HANH = 1
-    --   SO_XA_MOI      = so xa (khac nhau) co chua ma goc
-    --   SO_TINH_MOI    = so tinh (khac nhau) cua cac xa do
     --   XA_MOI / TINH_MOI = 1 xa / 1 tinh dai dien (dung khi chi co dung 1)
     tong_hop AS (
         SELECT MA_GOC,
@@ -133,7 +131,6 @@ BEGIN
     COMMIT;
 EXCEPTION
     WHEN OTHERS THEN
-        -- loi giua chung -> bo ca DELETE lan INSERT, Map giu nguyen ban cu
         ROLLBACK;
         RAISE;
 END C360_REFRESH_MAP;

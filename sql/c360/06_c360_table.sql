@@ -8,7 +8,7 @@
 --             3 nhom dia chi (+ *_GOC), DQ_FLAGS
 --   * Phan 3: GIOI_TINH, IS_ALIVE (BI), ma cu de tra cuu (API),
 --             SYNC_DATE + ID lam con tro phan trang (API)
--- Index phuc vu API (ho ten, so dinh danh, ma cu, SYNC_DATE) lam o Tuan 3 (De Phan 3 muc 3), o day chi co PK.
+-- Index phuc vu API: sql/api/01_c360_indexes.sql; o day chi co PK.
 
 CREATE TABLE DHUB.C360_THONG_TIN_CA_NHAN (
     -- ===== Khoa va truy vet ve dong nguon duoc chon =====

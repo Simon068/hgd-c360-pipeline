@@ -66,12 +66,14 @@ b2 AS (
                   OR (b.K_TINH_LH IS NOT NULL AND x2.MA_TINH <> NVL(t2.MA_TINH, '?'))
                   OR (b.K_TINH_KS IS NOT NULL AND x3.MA_TINH <> NVL(t3.MA_TINH, '?'))
                 THEN 1 END AS LECH,
-           -- ===== Ngay sinh, nam 1900-2026 (QA #1) =====
-           CASE WHEN SUBSTR(b.NS, 1, 4) NOT BETWEEN '1900' AND '2026' THEN NULL
+           -- ===== Ngay sinh: tu nam 1900, khong sau hom nay (SYSDATE, gio Viet Nam) (QA #1) =====
+           CASE WHEN SUBSTR(b.NS, 1, 4) NOT BETWEEN '1900' AND TO_CHAR(SYSDATE, 'YYYY') THEN NULL
                 WHEN REGEXP_LIKE(b.NS, '^[0-9]{4}(0000)?$')                THEN SUBSTR(b.NS, 1, 4)
-                WHEN REGEXP_LIKE(b.NS, '^[0-9]{4}(0[1-9]|1[0-2])(00)?$')   THEN SUBSTR(b.NS, 1, 6)
+                WHEN REGEXP_LIKE(b.NS, '^[0-9]{4}(0[1-9]|1[0-2])(00)?$')
+                     AND SUBSTR(b.NS, 1, 6) <= TO_CHAR(SYSDATE, 'YYYYMM')  THEN SUBSTR(b.NS, 1, 6)
                 WHEN REGEXP_LIKE(b.NS, '^[0-9]{8}$')
-                     AND VALIDATE_CONVERSION(b.NS AS DATE, 'YYYYMMDD') = 1 THEN b.NS
+                     AND VALIDATE_CONVERSION(b.NS AS DATE, 'YYYYMMDD') = 1
+                     AND b.NS <= TO_CHAR(SYSDATE, 'YYYYMMDD')              THEN b.NS
            END AS NS_CHUAN,
            -- ===== So dinh danh: SO_CCCD truoc, khong du 12 so thi xet SO_CMTND =====
            CASE WHEN REGEXP_LIKE(b.CCCD,  '^[0-9]{12}$') THEN b.CCCD

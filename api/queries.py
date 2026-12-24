@@ -34,7 +34,7 @@ SELECT 3, SO_DINH_DANH, {COT} FROM {BANG} WHERE SO_DINH_DANH IN ({binds})"""
 # ---------- API 3: ho ten + ngay sinh ----------
 # Bo dau ho ten nhap vao: GIONG HET bieu thuc HO_TEN_KHONG_DAU cua sql/c360/05_v_chuan_hoa.sql,
 # them buoc cat khoang trang thua (view 05 lam o buoc 1). Viet bang SQL, khong viet lai bang Python,
-# de 2 ben khong lech nhau. Da kiem 22/12: ap len HO_TEN cua C360 khop 100% cot HO_TEN_KHONG_DAU.
+# de 2 ben khong lech nhau.
 KHONG_DAU = r"""UPPER(TO_CHAR(TRANSLATE(DECOMPOSE(TRANSLATE(
            TRIM(REGEXP_REPLACE(:ho_ten, '[[:space:]]+', ' ')), UNISTR('\0111\0110'), 'dD')),
            'a' || UNISTR('\0300\0301\0303\0309\0323\0302\0306\031B'), 'a')))"""

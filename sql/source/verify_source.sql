@@ -1,3 +1,7 @@
+-- Kiem tra cau truc 4 bang nguon sau khi chay 01_vss_tables.sql (so bang, so cot, partition, khoa).
+-- Chay bang user VSS:
+--   docker exec -it oracle sqlplus vss/<SRC_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/source/verify_source.sql
+
 SET PAGESIZE 100
 SET LINESIZE 150
 COLUMN table_name      FORMAT A25

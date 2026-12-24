@@ -85,11 +85,11 @@ def so_ket_qua(kq):
 # ---------- API 3 (khai bao TRUOC /{ma}, neu khong 'tim-kiem' bi hieu la 1 ma) ----------
 @app.get("/api/v1/ca-nhan/tim-kiem", dependencies=[Depends(can_quyen("tim_kiem"))])
 def tim_kiem(request: Request,
-                   ho_ten: str = Query(min_length=1, max_length=250, description="co dau hoac khong dau"),
-                   ngay_sinh: str = Query(pattern=r"^\d{4}(\d{2}(\d{2})?)?$",
-                                          description="YYYY, YYYYMM hoac YYYYMMDD")):
+             ho_ten: str = Query(min_length=1, max_length=250, description="co dau hoac khong dau"),
+             ngay_sinh: str = Query(pattern=r"^\d{4}(\d{2}(\d{2})?)?$",
+                                    description="YYYY, YYYYMM hoac YYYYMMDD")):
     rows = db.doc(queries.SQL_TIM_KIEM, {"ho_ten": ho_ten, "ngay_sinh": ngay_sinh,
-                                               "so_dong": config.TIM_KIEM_TOI_DA + 1})
+                                         "so_dong": config.TIM_KIEM_TOI_DA + 1})
     con_nua = len(rows) > config.TIM_KIEM_TOI_DA        # lay du 1 dong de biet con hay het
     rows = rows[:config.TIM_KIEM_TOI_DA]
     request.state.audit = [(f"ho_ten={ho_ten};ngay_sinh={ngay_sinh}", 200, len(rows))]
@@ -113,7 +113,7 @@ def giai_con_tro(con_tro):
 
 @app.get("/api/v1/ca-nhan/thay-doi", dependencies=[Depends(can_quyen("thay_doi"))])
 def thay_doi(request: Request, cursor: str | None = None,
-                   so_dong: int = Query(500, ge=1, le=config.TRANG_TOI_DA)):
+             so_dong: int = Query(500, ge=1, le=config.TRANG_TOI_DA)):
     params = {"do_tre": config.DO_TRE_GIAY, "so_dong": so_dong + 1}
     if cursor:
         params["sd"], params["id"] = giai_con_tro(cursor)

@@ -123,17 +123,18 @@ BEGIN
     -- ===== 2c. Khong con nguoi tren C360 ma Mirror khong con dong hop le (bi xoa het / bi loai) =====
     -- Cung voi 2a (2 so bang nhau) -> tap nguoi 2 ben trung khop hoan toan.
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA, GHI_CHU)
+    -- Dem du moi ma con sot, chi lay 20 ma dau lam vi du
     SELECT v_run, 'MIRROR_C360', 'CON_SOT', 'TONG', 0, COUNT(*),
            CASE WHEN COUNT(*) = 0 THEN 'DAT' ELSE 'LECH' END,
-           SUBSTR(NVL2(LISTAGG(MA_CD, ', ') WITHIN GROUP (ORDER BY MA_CD),
-                       'Vi du: ' || LISTAGG(MA_CD, ', ') WITHIN GROUP (ORDER BY MA_CD), NULL), 1, 500)
-    FROM  (SELECT c.MA_CD FROM DHUB.C360_THONG_TIN_CA_NHAN c
+           CASE WHEN COUNT(*) > 0 THEN SUBSTR('Vi du: ' || LISTAGG(CASE WHEN STT <= 20 THEN MA_CD END, ', ')
+                                                WITHIN GROUP (ORDER BY MA_CD), 1, 500) END
+    FROM  (SELECT c.MA_CD, ROW_NUMBER() OVER (ORDER BY c.MA_CD) STT
+           FROM   DHUB.C360_THONG_TIN_CA_NHAN c
            WHERE NOT EXISTS (
                  SELECT 1 FROM DHUB.MIR_VSS_HO_GD_NHANKHAU m
                  WHERE  m.MA_CD = c.MA_CD
                    AND  NVL(m.TYPEID, 'ZZ') NOT IN ('GT', 'GM', 'GG', 'GK')
-                   AND  NVL(m.TRANG_THAI_DUYET, 0) NOT IN (1, 3, 4))
-           FETCH FIRST 20 ROWS ONLY);
+                   AND  NVL(m.TRANG_THAI_DUYET, 0) NOT IN (1, 3, 4)));
 
     -- ===== 3. Chat luong: so dong sach hoan toan va so dong dinh tung co (chi thong ke) =====
     -- GIA_TRI_1 = tong so dong C360, GIA_TRI_2 = so dong cua chi tieu

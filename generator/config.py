@@ -32,12 +32,12 @@ DUP_OLDER_DEGRADE_RATE = 0.5    # De Phan 3 muc 1: dong ho cu hon thieu CCCD / c
 FILTER_ROW_RATE = 0.025         # De Phan 1 muc 1: 2-3% dong bi loc (TYPEID G* hoac TRANG_THAI_DUYET 1/3/4)
 
 # De muc 2.1: ban ghi binh thuong co TYPEID NULL "hoac ma tang/thay doi thong tin".
-# De khong cho ten ma -> GIA DINH 2 ma (khong bat dau bang G), hoi mentor ma that (QA).
+# De khong cho ten ma -> GIA DINH 2 ma (khong bat dau bang G).
 TYPEID_VALID_CODES = ["TM", "TD"]
 TYPEID_VALID_RATE = 0.10        # trong so dong khong bi loc
 
 # SUY RA TU De Phan 3 muc 3: API tra 409 khi 1 so dinh danh khop >= 2 nguoi khac nhau.
-# Script 1 khong liet ke ca nay; cai o day de C360/API co du lieu kiem tra (cho mentor xac nhan).
+# Script 1 khong liet ke ca nay; cai o day de C360/API co du lieu kiem tra.
 # Dat 0 de tat.
 DUP_SO_DINH_DANH_RATE = 0.001   # ty le cong dan bi gan CCCD cua nguoi khac
 

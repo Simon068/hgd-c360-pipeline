@@ -2,7 +2,8 @@
 -- Chay bang user VSS:
 --   docker exec -it oracle sqlplus vss/<SRC_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/source/verify_seed.sql
 -- Doi chieu so dong tung ca voi bang "So dong theo tung ca" ma seed.py in ra.
--- Cot "ca" dung cung ten voi tag cua seed.py (vd xa_old, tinh_0nn, phone_prefix_84).
+-- Ten ca khop tag cua seed.py; muc ma tinh / ma xa / so dien thoai bo tien to cua tag
+-- (vd tag tinh_0nn = dang 0nn o nhom MA_TINH).
 
 SET DEFINE OFF
 SET FEEDBACK OFF
@@ -59,7 +60,7 @@ UNION ALL SELECT 'filter_duyet', COUNT(*) FROM r WHERE trang_thai_duyet IN (1, 3
 
 PROMPT
 PROMPT == 3b. Tung gia tri TYPEID / TRANG_THAI_DUYET (moi dong phai > 0)
-PROMPT    loai = bi loc, khong len C360 / giu = hop le. TM, TD la ma GIA DINH (QA)
+PROMPT    loai = bi loc, khong len C360 / giu = hop le. TM, TD la ma GIA DINH
 COLUMN gia_tri FORMAT A8
 COLUMN loai FORMAT A6
 WITH vd AS (
@@ -197,7 +198,7 @@ SELECT nhom, ca, COUNT(*) so_dong FROM c GROUP BY nhom, ca ORDER BY nhom, ca;
 
 PROMPT
 PROMPT == 6. Ngay sinh
-PROMPT    full = 8 so, dung lich, nam 1900-2026 (QA #1)
+PROMPT    full = 8 so, dung lich, tu 19000101 den hom nay (QA #1)
 PROMPT    year_only o day = ngay_sinh_year_only + dup_older_year_only cua seed.py
 PROMPT    invalid gom ca 17500101 (moc duoi) va 20400101 (tuong lai)
 SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) pct FROM (
@@ -207,7 +208,7 @@ SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) p
              OR (ngay_sinh >= 10000000 AND MOD(ngay_sinh, 10000) = 0) THEN 'year_only'
            WHEN ngay_sinh BETWEEN 100000 AND 999999
              OR (ngay_sinh >= 10000000 AND MOD(ngay_sinh, 100) = 0) THEN 'year_month'
-           WHEN ngay_sinh BETWEEN 19000101 AND 20261231
+           WHEN ngay_sinh BETWEEN 19000101 AND TO_NUMBER(TO_CHAR(SYSDATE, 'YYYYMMDD'))
              AND VALIDATE_CONVERSION(TO_CHAR(ngay_sinh) AS DATE, 'YYYYMMDD') = 1 THEN 'full'
            ELSE 'invalid'
          END ca

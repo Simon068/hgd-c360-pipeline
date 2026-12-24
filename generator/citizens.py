@@ -63,7 +63,7 @@ def make_person(rng, fake, idx, lookups, home=None):
     created = _random_date(rng, datetime(2015, 1, 1), datetime(2024, 12, 31))
 
     return {
-        "MA_CD": f"01{idx:08d}",                     # 10 so, duy nhat
+        "MA_CD": f"01{idx:08d}",
         "MA_HO_GD": f"HGD{idx:09d}",
         "ID": _uuid(rng),
         "HO_TEN": name,
@@ -84,7 +84,7 @@ def make_person(rng, fake, idx, lookups, home=None):
         "TYPEID": None,
         "TRANG_THAI_DUYET": rng.choices([None, 0, 2], weights=[60, 30, 10])[0],
         "CREATED_DATE": created,
-        "MODIFY_DATE": _random_date(rng, created, datetime(2026, 12, 1)),
+        "MODIFY_DATE": _random_date(rng, created, lookups["now"]),
         "_tags": set(),
     }
 
@@ -170,7 +170,7 @@ def duplicate_households(rng, people, lookups):
             group.append(extra)
             rows.append(extra)
 
-        for r in group[1:]:                              # dong nhan ban luon cu hon dong goc
+        for r in group[1:]:
             degrade_older_row(rng, r)
 
         for r in group:

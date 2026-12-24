@@ -133,9 +133,7 @@ CREATE TABLE DHUB.MIR_VSS_DM_DANTOC (
     CONSTRAINT PK_MIR_VSS_DM_DANTOC PRIMARY KEY (ID)
 );
 
--------------------------------------
--- Bảng 2.3: Bảng Danh mục Quốc tịch: 
--------------------------------------
+-- Bang 2.3: danh muc quoc tich
 CREATE TABLE DHUB.MIR_VSS_DM_QUOC_TICH (
     ID              NUMBER(19)          NOT NULL,
     MA              VARCHAR2(2 CHAR)    NOT NULL,
@@ -143,9 +141,7 @@ CREATE TABLE DHUB.MIR_VSS_DM_QUOC_TICH (
     CONSTRAINT PK_MIR_VSS_DM_QUOC_TICH PRIMARY KEY (ID)
 );
 
----------------------------------------------
--- Bảng 2.4: Bảng Danh mục Đơn vị hành chính:
----------------------------------------------
+-- Bang 2.4: danh muc don vi hanh chinh
 CREATE TABLE DHUB.MIR_VSS_DM_DBHC (
     MA_DBHC             VARCHAR2(5 BYTE),
     MA_CHA              VARCHAR2(5 BYTE),
