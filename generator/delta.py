@@ -57,7 +57,7 @@ def is_valid(r):
     return (r["TYPEID"] or "ZZ") not in G_CODES and (r["TRANG_THAI_DUYET"] or 0) not in (1, 3, 4)
 
 
-def is_bad_ngay_sinh(v):
+def is_bad_ngay_sinh(v, now):
     """Ngay sinh 8 so nhung sai lich / ngoai khoang (cung quy uoc voi verify_seed muc 6)."""
     if v is None or v < 10000000 or v % 100 == 0:
         return False                                  # NULL / rut gon: khong phai ca "sai"
@@ -65,7 +65,7 @@ def is_bad_ngay_sinh(v):
         datetime.strptime(str(v), "%Y%m%d")
     except ValueError:
         return True
-    return not 19000101 <= v <= 20261231          # QA #1: 1900-2026
+    return not 19000101 <= v <= int(now.strftime("%Y%m%d"))   # QA #1: tu 1900 den hom nay
 
 
 def has_id12(r):
@@ -121,14 +121,12 @@ def plan(rng, rows, lookups, n):
         actions.append(dict(kich_ban=kb, loai=loai, ma_cd=r["MA_CD"], ma_ho_gd=r["MA_HO_GD"],
                             set=set_ or {}, mong_doi=mong_doi, **extra))
 
-    # cong dan cu phat sinh dong o ho moi (MA_HO_GD moi, MODIFY_DATE moi hon)
     for r in take(single_valid, n):
         tinh, xa = rng.choice(lookups["current_xa"])
         add("insert_new_household", "insert_copy", r,
             {"MA_TINH": tinh, "MA_XA": xa, "ISCHU_HO": "1", "QH_CHU_HO": "01"},
             "C360 lay dia chi cua dong moi", new_ho=True)
 
-    # bo sung CCCD 12 so cho nguoi chua co so 12 so
     for r in take([x for x in single_valid if not has_id12(x)], n):
         cccd = f"0{rng.randint(1, 99):02d}{rng.randint(0, 3)}{rng.randint(0, 99):02d}{rng.randint(0, 999999):06d}"
         add("update_add_cccd", "update", r, {"SO_CCCD": cccd}, "go co KHONG_SO_DINH_DANH")
@@ -145,17 +143,14 @@ def plan(rng, rows, lookups, n):
             mong_doi += f"; {'+'.join(con_sai)} van sai -> co xa nhom do van con"
         add("update_fix_xa", "update", r, {"MA_TINH": tinh, "MA_XA": xa}, mong_doi)
 
-    # ngay sinh sai -> dung
-    for r in take([x for x in single_valid if is_bad_ngay_sinh(x["NGAY_SINH"])], n):
+    for r in take([x for x in single_valid if is_bad_ngay_sinh(x["NGAY_SINH"], lookups["now"])], n):
         add("update_fix_ngay_sinh", "update", r, {"NGAY_SINH": citizens._birthday(rng)},
             "go co NGAY_SINH_LOI")
 
-    # chuyen sang trang thai bi loai -> bien mat khoi C360
     for i, r in enumerate(take(single_valid, n)):
         set_ = {"TRANG_THAI_DUYET": 4} if i % 2 == 0 else {"TYPEID": "GG"}
         add("update_to_removed", "update", r, set_, "bien mat khoi C360")
 
-    # duyet 1 -> 2 -> xuat hien tren C360
     pending = [x for x in singles if x["TRANG_THAI_DUYET"] == 1
                and (x["TYPEID"] or "ZZ") not in G_CODES]
     for r in take(pending, n):
@@ -165,7 +160,6 @@ def plan(rng, rows, lookups, n):
     for r in take(single_valid, n):
         add("update_change_ma_cd", "change_ma_cd", r, {}, "ma moi co, ma cu bien mat")
 
-    # xoa dong ho moi nhat cua nguoi co >= 2 dong hop le
     multi = [g for g in by_cd.values()
              if sum(is_valid(x) for x in g) >= 2 and g[0]["MA_CD"] not in used]
     for g in rng.sample(multi, min(n, len(multi))):
@@ -175,7 +169,6 @@ def plan(rng, rows, lookups, n):
         add("delete_newest_household", "delete", valid[0], {},
             "C360 lui ve dong ho cu", ma_ho_gd_con_lai=valid[1]["MA_HO_GD"])
 
-    # xoa toan bo dong cua 1 cong dan
     for r in take(single_valid, n):
         add("delete_person", "delete_all", r, {}, "bien mat khoi C360")
 

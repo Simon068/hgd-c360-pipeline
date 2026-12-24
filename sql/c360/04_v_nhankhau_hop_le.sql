@@ -19,7 +19,7 @@
 --
 -- PARTITION BY MA_CD: loc theo MA_CD viet san (MA_CD = :x, MA_CD IN (danh sach)) thi Oracle day dieu kien
 -- vao trong view -> di index, chi tinh cac MA_CD do. NHUNG "MA_CD IN (SELECT ... FROM Queue)" thi KHONG day
--- duoc -> quet ca bang Mirror (da kiem bang execution plan 21/12). Procedure 10 phai tranh cach viet nay.
+-- duoc -> quet ca bang Mirror. Procedure 10 phai tranh cach viet nay.
 
 CREATE OR REPLACE VIEW DHUB.V_C360_NHANKHAU_HOP_LE AS
 SELECT MA_CD, MA_CN, MA_HO_GD, HO_TEN, HO_TEN_KHAC, GIOI_TINH, NGAY_SINH, NOI_SINH, NGAY_KS,

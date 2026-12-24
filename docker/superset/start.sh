@@ -12,7 +12,7 @@ superset fab create-admin \
 
 superset init
 
-# Nap dashboard da export (docker/superset/dashboard/: 1 dashboard, 13 chart, 5 dataset, 1 ket noi DB)
+# Nap dashboard da export (docker/superset/dashboard/)
 # CHI 1 LAN tren moi volume (danh dau bang file .dashboard_imported): khoi dong lai khong ghi de
 # nhung chinh sua tren giao dien.
 # File export trong repo bi Superset che mat khau (XXXXXXXXXX), ma lenh import doi mat khau that

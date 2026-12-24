@@ -126,6 +126,7 @@ def address_lookups(dbhc_rows, now):
         "ambiguous_xa": ambiguous_xa,                       # {ma_cu: [tinh...]}
         "old_tinh": old_tinh,                               # {'33TTT': ['34TTT'], ...}
         "tinh_codes": sorted({t for t, _ in current_xa}),
+        "now": now,                                         # SYSDATE: moc tren cua MODIFY_DATE, ngay sinh
     }
 
 

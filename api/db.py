@@ -1,7 +1,7 @@
 """Pool ket noi Oracle (python-oracledb thin mode, khong can Oracle Client).
 
 Dung API dong bo (khong dung ban async): ban async cua driver loi tren vong lap su kien
-cua Windows (TypeError: Expected bytes, got bytearray, gap 22/12). FastAPI chay ham `def`
+cua Windows (TypeError: Expected bytes, got bytearray). FastAPI chay ham `def`
 trong nhom luong rieng nen van phuc vu nhieu yeu cau cung luc; pool gioi han so ket noi
 Oracle, yeu cau thu POOL_MAX + 1 cho den khi co ket noi ranh.
 """

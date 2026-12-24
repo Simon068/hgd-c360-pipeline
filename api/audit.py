@@ -22,7 +22,6 @@ TOI_DA_HANG_DOI = 50_000
 _hang_doi = queue.Queue(maxsize=TOI_DA_HANG_DOI)
 _dung = threading.Event()
 _luong = None
-so_dong_bo = 0          # so dong khong ghi duoc (hang doi day hoac DB loi)
 
 
 def bay_gio():
@@ -32,15 +31,13 @@ def bay_gio():
 
 def ghi(dong):
     """Them 1 dong (THOI_GIAN, KEY_TEN, API, THAM_SO, MA_HTTP, SO_KET_QUA, THOI_GIAN_MS). Khong cho."""
-    global so_dong_bo
     try:
         _hang_doi.put_nowait(dong)
     except queue.Full:
-        so_dong_bo += 1
+        pass            # hang doi day (DB loi lau): bo dong, khong de API phai cho
 
 
 def _xa_hang_doi():
-    global so_dong_bo
     while True:
         lo = []
         try:
@@ -53,7 +50,6 @@ def _xa_hang_doi():
         try:
             db.ghi_lo(queries.SQL_AUDIT, lo)
         except Exception as e:      # loi DB khong duoc lam chet luong nen
-            so_dong_bo += len(lo)
             print(f"[audit] khong ghi duoc {len(lo)} dong: {e}", file=sys.stderr)
 
 
@@ -73,4 +69,4 @@ def bat_dau():
 def dung():
     _dung.set()
     _luong.join()
-    _xa_hang_doi()              # ghi not phan con lai
+    _xa_hang_doi()

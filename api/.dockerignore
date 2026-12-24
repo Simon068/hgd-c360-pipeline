@@ -2,6 +2,5 @@ __pycache__/
 *.pyc
 Dockerfile
 .dockerignore
-.gitkeep
 # Script dang ky key chay tren may (can generator/), khong dua vao image
 dang_ky_key.py

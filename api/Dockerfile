@@ -7,7 +7,6 @@ RUN pip install --no-cache-dir fastapi==0.168.1 uvicorn==0.57.0 oracledb==26.2.0
 
 WORKDIR /app
 COPY . /app/api
-# Khong chay bang root
 USER nobody
 EXPOSE 8000
 CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
