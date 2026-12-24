@@ -1,16 +1,22 @@
-# --- Segment 1.2-1.5: Generator (Script 1, Script 2) ---
-oracledb==26.2.0          # Oracle driver for Python (thin mode, no Oracle Client needed)
-python-dotenv==1.2.4      # read config from .env
-faker==40.69.0            # fake names, addresses, phone numbers (vi_VN locale)
+# --- Script 1, Script 2 (generator/) ---
+oracledb==26.2.0          # driver Oracle (thin mode, khong can Oracle Client)
+python-dotenv==1.2.4      # doc cau hinh tu docker/.env
+faker==40.69.0            # sinh ten, dia chi, so dien thoai gia (locale vi_VN)
 
-# --- Segment 1.6: Full Load ---
-pyspark==3.5.10           # same Spark 3.5 line as the team; needs Java 17 + jars/ojdbc11.jar
+# --- Full Load (jobs/full_load.py) ---
+pyspark==3.5.10           # cung dong Spark 3.5 voi team; can Java 17 + jars/ojdbc11.jar
 
-# --- Segment 1.7: CDC ---
-requests==2.34.2          # register / check connectors via Kafka Connect REST API
+# --- CDC (jobs/cdc_connectors.py) ---
+requests==2.34.2          # dang ky / dieu khien connector qua REST API cua Kafka Connect
+confluent-kafka==2.16.2   # doc offset cuoi topic de Sink bo qua su kien cu
 
-# --- Week 3: REST API ---
+# --- REST API (api/) ---
 fastapi==0.168.1
 uvicorn==0.57.0
 
-# Airflow (week 4) and Superset (week 3) run as Docker images, not pip packages.
+# --- Airflow (airflow/dags/) ---
+# DAG chay trong image Airflow; 2 goi nay de IDE o may local nhan duoc import cua DAG.
+apache-airflow==3.4.1
+apache-airflow-providers-standard==1.22.1
+
+# Superset chay bang image Docker, khong cai qua pip.

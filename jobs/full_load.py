@@ -9,11 +9,14 @@ Cac buoc (xem docs/Basic_and_Detail_Design.md, Buoc 3):
   1. Lay SCN hien tai cua nguon (X); moi lan doc deu "AS OF SCN X" -> cac luong doc song song
      cung thay 1 ban chup (De Phan 1 muc 3). Thu tu van hanh: tao Debezium Source TRUOC (doc tu SCN S),
      chay job nay SAU (X >= S), tao Sink cuoi cung -> thay doi trong [S, X] duoc phat lai
-     bang upsert/delete theo khoa nen khong mat, khong trung (docs, Buoc 4).
-  2. Xoa Unique Index cua bang Mirror chinh, TRUNCATE cac bang Mirror (chay lai khong nhan doi).
-  3. Doc JDBC song song theo MA_CD, ghi thang sang Mirror, khong .cache()/.repartition().
-  4. Tao lai Unique Index (MA_CD, MA_HO_GD) sau khi nap.
-  5. Dem so dong nguon (AS OF SCN) va Mirror, lech thi thoat ma loi 1.
+     bang upsert/delete theo khoa nen khong mat, khong trung (docs, Buoc 4). --min-scn S: chup tai
+     max(X, S), vi TIMESTAMP_TO_SCN chi cho SCN xap xi.
+  2. Tat trigger ghi Queue cua bang Mirror chinh (neu da tao): sau Full Load luon chay C360_FULL_LOAD (nap lai ca
+     C360) nen khong can dua tung dong vao Queue; Sink phai dang dung (docs, Buoc 4 va Buoc 5).
+  3. Xoa Unique Index cua bang Mirror chinh, TRUNCATE cac bang Mirror (chay lai khong nhan doi).
+  4. Doc JDBC song song theo MA_CD, ghi thang sang Mirror, khong .cache()/.repartition().
+  5. Tao lai Unique Index (MA_CD, MA_HO_GD) sau khi nap, bat lai trigger (ca khi loi giua chung).
+  6. Dem so dong nguon (AS OF SCN) va Mirror, lech thi thoat ma loi 1.
 """
 import argparse
 import os
@@ -37,6 +40,7 @@ TABLES = [
 ]
 MAIN_MIRROR = "MIR_VSS_HO_GD_NHANKHAU"
 MAIN_INDEX = "UX_MIR_NHANKHAU_CD_HO"
+QUEUE_TRIGGER = "TRG_MIR_NHANKHAU_QUEUE"
 
 
 def parse_args():
@@ -46,6 +50,7 @@ def parse_args():
     ap.add_argument("--fetchsize", type=int, default=10000, help="so dong moi lan fetch JDBC")
     ap.add_argument("--batchsize", type=int, default=10000, help="so dong moi lan ghi JDBC")
     ap.add_argument("--tables", default="", help="chi nap cac bang nay (ten khong schema), cach dau phay")
+    ap.add_argument("--min-scn", type=int, default=0, help="SCN S cua Debezium Source: chup tai max(X, S)")
     return ap.parse_args()
 
 
@@ -110,6 +115,17 @@ def prepare_mirror(conn, targets):
             cur.execute(f"TRUNCATE TABLE {t}")
 
 
+def queue_trigger_exists(conn):
+    with conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM user_triggers WHERE trigger_name = :1", [QUEUE_TRIGGER])
+        return cur.fetchone()[0] > 0
+
+
+def set_queue_trigger(conn, on):
+    with conn.cursor() as cur:
+        cur.execute(f"ALTER TRIGGER {QUEUE_TRIGGER} {'ENABLE' if on else 'DISABLE'}")
+
+
 def create_main_index(conn):
     with conn.cursor() as cur:
         cur.execute(f"CREATE UNIQUE INDEX {MAIN_INDEX} ON {MAIN_MIRROR} (MA_CD, MA_HO_GD)")
@@ -163,17 +179,25 @@ def main():
 
     t0 = time.time()
     with db.connect("src") as src, db.connect("dst") as dst:
-        scn = current_scn(src)
+        scn = max(current_scn(src), args.min_scn)
         print(f"Chup nguon tai moc SCN = {scn}. Bang co CDC: Debezium phai bat dau doc tu truoc moc nay")
-        prepare_mirror(dst, [t for _, t, _ in pairs])
-        for source, target, split_col in pairs:
-            t1 = time.time()
-            load_table(spark, src, source, target, split_col, scn, args)
-            print(f"  nap {source} -> {target}: {time.time() - t1:.1f}s")
-        if any(t.endswith(MAIN_MIRROR) for _, t, _ in pairs):
-            t1 = time.time()
-            create_main_index(dst)
-            print(f"  tao {MAIN_INDEX} (MA_CD, MA_HO_GD): {time.time() - t1:.1f}s")
+        has_main = any(t.endswith(MAIN_MIRROR) for _, t, _ in pairs)
+        has_trigger = has_main and queue_trigger_exists(dst)
+        if has_trigger:
+            set_queue_trigger(dst, False)
+        try:
+            prepare_mirror(dst, [t for _, t, _ in pairs])
+            for source, target, split_col in pairs:
+                t1 = time.time()
+                load_table(spark, src, source, target, split_col, scn, args)
+                print(f"  nap {source} -> {target}: {time.time() - t1:.1f}s")
+            if has_main:
+                t1 = time.time()
+                create_main_index(dst)
+                print(f"  tao {MAIN_INDEX} (MA_CD, MA_HO_GD): {time.time() - t1:.1f}s")
+        finally:
+            if has_trigger:
+                set_queue_trigger(dst, True)
         ok = count_check(src, dst, pairs, scn)
     spark.stop()
     print(f"\nTong thoi gian: {time.time() - t0:.1f}s")
