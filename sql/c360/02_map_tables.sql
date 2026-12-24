@@ -1,25 +1,22 @@
--- 2 bang Map dia ban hanh chinh cho chuan hoa dia chi C360 (De Phan 2 muc 2).
--- Chay 1 lan bang user DHUB:
---   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/02_map_tables.sql
+-- 2 bảng Map địa bàn hành chính cho chuẩn hóa địa chỉ C360 (Đề Phần 2 mục 2).
+-- Chạy 1 lần bằng user DHUB:
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/02_map_tables.sql
 --
--- Vi sao can bang Map: MA_DBHC_SN luu nhieu ma cu trong 1 o ('00013;00004;00019'), khong JOIN
--- truc tiep duoc. Tach san ra bang phang co PK -> luc chuan hoa chi can JOIN theo khoa (tra index),
--- khong REGEXP tren bang nhan khau lon (De Phan 2 muc 2).
+-- MA_DBHC_SN lưu nhiều mã cũ trong 1 ô ('00013;00004;00019'), không JOIN trực tiếp được. Map tách sẵn
+-- thành bảng phẳng có PK, nên lúc chuẩn hóa chỉ JOIN theo khóa, không chạy REGEXP trên bảng nhân khẩu lớn.
+-- Khóa của Map là mã gốc đã chuẩn độ dài: tỉnh 2 số ('34'), xã 5 số ('00013'). Đưa các dạng mã ở nguồn
+-- ('34TTT', '034', '4'...) về dạng khóa là việc của view 05, làm ở một chỗ duy nhất (Đề Phần 2 mục 5),
+-- không nhồi mọi biến thể vào Map.
 --
--- Khoa cua Map = ma GOC da chuan do dai: tinh 2 so ('34'), xa 5 so ('00013').
--- Dua cac dang ma o nguon ('34TTT', '034', '4'...) ve dang khoa la viec cua buoc chuan hoa,
--- lam o 1 cho duy nhat (De Phan 2 muc 5), khong nhoi moi bien the vao Map.
---
--- NGUON_MAP (thu tu uu tien, De Phan 2 muc 2):
---   HIEN_HANH = ma dang hieu luc -> map vao chinh no
---   SAP_NHAP  = ma cu chi thuoc 1 don vi moi -> map sang don vi moi do
---   MO_HO     = ma xa cu thuoc >= 2 xa moi -> MA_XA = NULL; MA_TINH chi giu neu cac xa moi cung tinh
---
--- Du lieu do Procedure lam moi (03_refresh_map.sql) ghi vao: DELETE + INSERT trong 1 transaction.
+-- NGUON_MAP (thứ tự ưu tiên của Đề Phần 2 mục 2):
+--   HIEN_HANH = mã đang hiệu lực -> map vào chính nó
+--   SAP_NHAP  = mã cũ chỉ thuộc 1 đơn vị mới -> map sang đơn vị mới đó
+--   MO_HO     = mã xã cũ thuộc >= 2 xã mới -> MA_XA = NULL; MA_TINH chỉ giữ nếu các xã mới cùng tỉnh
+-- Dữ liệu do procedure 03 ghi vào.
 
 
--- C360_MAP_DBHC_TINH: ma tinh goc -> ma tinh chuan 3 so
---   vd '01' -> '001' (HIEN_HANH), '34' -> '033' (SAP_NHAP, Thai Binh cu gop vao Hung Yen)
+-- C360_MAP_DBHC_TINH: mã tỉnh gốc -> mã tỉnh chuẩn 3 số
+--   vd '01' -> '001' (HIEN_HANH), '34' -> '033' (SAP_NHAP, Thái Bình cũ gộp vào Hưng Yên)
 CREATE TABLE DHUB.C360_MAP_DBHC_TINH (
     MA_TINH_GOC   VARCHAR2(2 BYTE)  NOT NULL,
     MA_TINH       VARCHAR2(3 BYTE),
@@ -34,11 +31,11 @@ COMMENT ON COLUMN DHUB.C360_MAP_DBHC_TINH.MA_TINH     IS 'Ma tinh chuan 3 so (01
 COMMENT ON COLUMN DHUB.C360_MAP_DBHC_TINH.NGUON_MAP   IS 'HIEN_HANH / SAP_NHAP / MO_HO';
 
 
--- C360_MAP_DBHC_XA: ma xa goc -> ma xa hien hanh + tinh cua xa do
+-- C360_MAP_DBHC_XA: mã xã gốc -> mã xã hiện hành + tỉnh của xã đó
 --   vd '00004' -> '00004','001' (HIEN_HANH); '00013' -> '00004','001' (SAP_NHAP);
---      '00006' -> NULL,'001' (MO_HO cung tinh); '11956' -> NULL,NULL (MO_HO khac tinh)
---   (2 ca MO_HO do generator them vao danh muc that, QA #4)
--- MA_TINH o day dung cho quy tac "uu tien Tinh theo Xa" va co TINH_LECH_XA (De Phan 2 muc 2).
+--      '00006' -> NULL,'001' (MO_HO cùng tỉnh); '11956' -> NULL,NULL (MO_HO khác tỉnh)
+--   2 ca MO_HO này do generator thêm vào danh mục thật.
+-- MA_TINH dùng cho quy tắc "ưu tiên Tỉnh theo Xã" và cờ TINH_LECH_XA (Đề Phần 2 mục 2).
 CREATE TABLE DHUB.C360_MAP_DBHC_XA (
     MA_XA_GOC     VARCHAR2(5 BYTE)  NOT NULL,
     MA_XA         VARCHAR2(5 BYTE),

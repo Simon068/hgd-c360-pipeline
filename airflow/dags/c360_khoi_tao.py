@@ -1,12 +1,12 @@
-"""Dung lai toan luong Nguon -> Mirror -> C360 theo dung thu tu, chi chay tay (De Phan 1 muc 3, tuan 4).
+"""Dựng lại toàn luồng Nguồn -> Mirror -> C360 theo đúng thứ tự, chỉ chạy tay (Đề Phần 1 mục 3, tuần 4).
 
-khong chay chong c360_danh_muc -> tat job Near Real-time -> dung Source roi Sink -> Sink bo qua su kien
-cu, Source doc lai tu SCN S moi -> Full Load (SCN X >= S) -> bat Sink -> lam moi Map -> C360_FULL_LOAD
--> bat lai job Near Real-time (docs, Buoc 4 va Buoc 8)
+không chạy chồng c360_danh_muc -> tắt job Near Real-time -> dừng Source rồi Sink -> Sink bỏ qua sự kiện
+cũ, Source đọc lại từ SCN S mới -> Full Load (SCN X >= S) -> bật Sink -> làm mới Map -> C360_FULL_LOAD
+-> bật lại job Near Real-time (docs, Bước 4 và Bước 8)
 
-Loi giua chung thi sua roi Clear tu task loi. source_doc_lai va full_load tu kiem Sink dang dung
-(full_load kiem ca job Near Real-time dang tat), nen Clear le cac task nay sau khi DAG da chay xong
-se bi chan. Full Load chay Spark ngay trong container: tat Superset truoc khi chay.
+Lỗi giữa chừng thì sửa rồi Clear từ task lỗi. source_doc_lai và full_load tự kiểm Sink đang dừng
+(full_load kiểm cả job Near Real-time đang tắt), nên Clear lẻ các task này sau khi DAG đã chạy xong
+sẽ bị chặn. Full Load chạy Spark ngay trong container: tắt Superset trước khi chạy.
 """
 from datetime import timedelta
 
@@ -36,17 +36,17 @@ with DAG(
 
     @task
     def dung_connector():
-        """Dung Source truoc de topic khong nhan them su kien, roi moi dung Sink."""
+        """Dừng Source trước để topic không nhận thêm sự kiện, rồi mới dừng Sink."""
         for name in (SOURCE, SINK):
             if not cdc.stop(name):
                 raise RuntimeError(f"{name} chua dung")
 
     @task
     def source_doc_lai():
-        """Dua Sink toi cuoi topic roi xoa vi tri da doc cua Source; tra ve S.
+        """Đưa Sink tới cuối topic rồi xóa vị trí đã đọc của Source; trả về S.
 
-        Moi lan chay (ke ca retry) deu dua Sink toi cuoi topic ngay sau khi Source dung: su kien
-        cua lan Source chay truoc deu cu hon S moi, de Sink doc tiep thi se de len Mirror sau Full Load.
+        Mọi lần chạy (kể cả retry) đều đưa Sink tới cuối topic ngay sau khi Source dừng: sự kiện
+        của lần Source chạy trước đều cũ hơn S mới, để Sink đọc tiếp thì sẽ đè lên Mirror sau Full Load.
         """
         sink_phai_dung("source_doc_lai")
         if not cdc.stop(SOURCE):
@@ -68,7 +68,7 @@ with DAG(
 
     @task
     def bat_sink():
-        # Full Load bi kill giua chung thi trigger ghi Queue con tat: Sink ghi vao se khong len C360
+        # Full Load bị kill giữa chừng thì trigger ghi Queue còn tắt: Sink ghi vào sẽ không lên C360
         if doc("SELECT STATUS FROM USER_TRIGGERS WHERE TRIGGER_NAME = :t", t=QUEUE_TRIGGER)[0][0] != "ENABLED":
             raise RuntimeError(f"{QUEUE_TRIGGER} dang tat: chay lai task full_load")
         if not cdc.resume(SINK):

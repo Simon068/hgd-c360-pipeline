@@ -1,24 +1,24 @@
--- Procedure doi soat giua cac tang: Nguon <-> Mirror <-> C360 (De Phan 3 muc 1).
--- Tao / cap nhat bang user DHUB (sau 01_recon_tables.sql):
---   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/recon/02_recon_procedure.sql
--- Chay:  EXEC DHUB.RECON_CHAY            (mac dinh lay 1000 nguoi nhieu ho lam mau)
+-- Procedure đối soát giữa các tầng: Nguồn <-> Mirror <-> C360 (Đề Phần 3 mục 1).
+-- Tạo / cập nhật bằng user DHUB (sau 01_recon_tables.sql):
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/recon/02_recon_procedure.sql
+-- Chạy: EXEC DHUB.RECON_CHAY            (mặc định lấy 1000 người nhiều hộ làm mẫu)
 --        EXEC DHUB.RECON_CHAY(p_so_mau => 200)
--- Xem ket qua lan moi nhat:
+-- Xem kết quả lần mới nhất:
 --   SELECT * FROM DHUB.RECON_KET_QUA WHERE RUN_ID = (SELECT MAX(ID) FROM DHUB.RECON_RUN) AND KET_QUA <> 'DAT'
 --
--- 3 nhom kiem tra, moi chi tieu ghi 1 dong vao RECON_KET_QUA:
---   1. NGUON_MIRROR : so dong tong + theo tung ma tinh; do tre (thay doi cu nhat chua sang Mirror)
---   2. MIRROR_C360  : so cong dan hop le = so dong C360; mau nguoi nhieu ho lay dung dong moi nhat;
---                     khong con nguoi da bi xoa / bi loai tren C360
---   3. CHAT_LUONG   : so dong sach hoan toan, so dong dinh tung co (chi thong ke)
+-- 3 nhóm kiểm tra, mỗi chỉ tiêu ghi 1 dòng vào RECON_KET_QUA:
+--   1. NGUON_MIRROR : số dòng tổng + theo từng mã tỉnh; độ trễ (thay đổi cũ nhất chưa sang Mirror)
+--   2. MIRROR_C360  : số công dân hợp lệ = số dòng C360; mẫu người nhiều hộ lấy đúng dòng mới nhất,
+--                     không còn người đã bị xóa / bị loại trên C360
+--   3. CHAT_LUONG   : số dòng sạch hoàn toàn, số dòng dính từng cờ (chỉ thống kê)
 --
--- DOC LAP voi C360: kiem tra 2 KHONG dung lai view 04 / 05. Bo loc va thu tu chon dong viet lai
--- theo nguyen van De; neu dung lai view, view sai thi doi soat cung sai theo va van bao khop.
+-- Độc lập với C360: kiểm tra 2 không dùng lại view 04 / 05, bộ lọc và thứ tự chọn dòng viết lại
+-- theo nguyên văn Đề; dùng lại view thì view sai, đối soát cũng sai theo và vẫn báo khớp.
 --
--- Moi cau INSERT ... SELECT doc nguon va dich trong CUNG 1 cau lenh -> Oracle cho cung 1 thoi diem
--- doc (read consistency), nen 2 so dem duoc so voi nhau cong bang. Giua cac cau lenh thi khong:
--- CDC / Near Real-time dang chay co the lam lech tam thoi; chay lai sau 1-2 phut de phan biet
--- lech that voi tre.
+-- Mỗi câu INSERT ... SELECT đọc nguồn và đích trong cùng 1 câu lệnh nên Oracle cho cùng 1 thời điểm
+-- đọc (read consistency), 2 số đếm so với nhau công bằng. Giữa các câu lệnh thì không:
+-- CDC / Near Real-time đang chạy có thể làm lệch tạm thời; chạy lại sau 1-2 phút để phân biệt
+-- lệch thật với trễ.
 
 CREATE OR REPLACE PROCEDURE DHUB.RECON_CHAY (p_so_mau IN NUMBER DEFAULT 1000) AS
     v_run   NUMBER;
@@ -27,7 +27,7 @@ CREATE OR REPLACE PROCEDURE DHUB.RECON_CHAY (p_so_mau IN NUMBER DEFAULT 1000) AS
 BEGIN
     INSERT INTO DHUB.RECON_RUN (BAT_DAU) VALUES (SYSDATE) RETURNING ID INTO v_run;
 
-    -- ===== 1. Nguon <-> Mirror: so dong tong va theo tung ma tinh (ma nhu nguon ghi, ke ca ma ban) =====
+    -- 1. Nguồn <-> Mirror: số dòng tổng và theo từng mã tỉnh (mã như nguồn ghi, kể cả mã bẩn)
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA)
     WITH n AS (SELECT NVL(MA_TINH, '(trong)') AS K, COUNT(*) AS C
                FROM VSS.VSS_HO_GD_NHANKHAU GROUP BY NVL(MA_TINH, '(trong)')),
@@ -40,10 +40,10 @@ BEGIN
           UNION ALL
           SELECT K, CN, CM FROM t);
 
-    -- Do tre: sua CCCD khong doi so dong, nen chi dem dong thi khong thay CDC dang dung.
-    -- GIA_TRI_2 = so giay thay doi CU NHAT chua sang Mirror da phai cho (0 = theo kip).
-    -- Khong lay hieu 2 moc MAX: Mirror im lang tu hom qua thi hieu do ra ca chuc nghin giay du
-    -- thay doi moi chi vua cho 1 phut.
+    -- Độ trễ: sửa CCCD không đổi số dòng, nên chỉ đếm dòng thì không thấy CDC đang dừng.
+    -- GIA_TRI_2 = số giây thay đổi cũ nhất chưa sang Mirror đã phải chờ (0 = theo kịp).
+    -- Không lấy hiệu 2 mốc MAX: Mirror im lặng từ hôm qua thì hiệu đó ra cả chục nghìn giây dù
+    -- thay đổi mới chỉ vừa chờ 1 phút.
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA, GHI_CHU)
     SELECT v_run, 'NGUON_MIRROR', 'DO_TRE_GIAY', 'TONG', 0,
            CASE WHEN n.MX > NVL(m.MX, n.MX - 1) THEN
@@ -56,7 +56,7 @@ BEGIN
     FROM (SELECT MAX(MODIFY_DATE) AS MX FROM VSS.VSS_HO_GD_NHANKHAU) n,
          (SELECT MAX(MODIFY_DATE) AS MX FROM DHUB.MIR_VSS_HO_GD_NHANKHAU) m;
 
-    -- ===== 2a. So cong dan hop le duy nhat tren Mirror = so dong C360 (cong thuc nguyen van De) =====
+    -- 2a. Số công dân hợp lệ duy nhất trên Mirror = số dòng C360 (công thức nguyên văn Đề)
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA)
     SELECT v_run, 'MIRROR_C360', 'SO_CONG_DAN', 'TONG', m.C, c.C,
            CASE WHEN m.C = c.C THEN 'DAT' ELSE 'LECH' END
@@ -65,14 +65,14 @@ BEGIN
             AND  NVL(TRANG_THAI_DUYET, 0) NOT IN (1, 3, 4)) m,
          (SELECT COUNT(*) AS C FROM DHUB.C360_THONG_TIN_CA_NHAN) c;
 
-    -- ===== 2b. Mau nguoi nhieu ho: C360 phai lay dung dong hop le co MODIFY_DATE moi nhat =====
-    -- So: dong duoc chon (ID, MA_HO_GD) va cac gia tri goc lay tu dong do (dia chi, ngay sinh, giay to).
-    -- DECODE(a, b, 1, 0) = 1 coi NULL = NULL la bang nhau.
+    -- 2b. Mẫu người nhiều hộ: C360 phải lấy đúng dòng hợp lệ có MODIFY_DATE mới nhất
+    -- So: dòng được chọn (ID, MA_HO_GD) và các giá trị gốc lấy từ dòng đó (địa chỉ, ngày sinh, giấy tờ).
+    -- DECODE(a, b, 1, 0) = 1 coi NULL = NULL là bằng nhau.
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA, GHI_CHU)
     WITH mau AS (
-        -- Nguoi co >= 2 ho, TINH CA dong bi loai: mau co ca ca kho (dong moi nhat bi loc -> phai
-        -- lui ve dong cu; khong con dong hop le -> phai vang mat tren C360).
-        -- Ngau nhien: moi lan chay xet mot nhom nguoi khac, nhieu lan chay phu duoc nhieu nguoi hon.
+        -- Người có >= 2 hộ, tính cả dòng bị loại: mẫu có cả ca khó (dòng mới nhất bị lọc -> phải
+        -- lùi về dòng cũ; không còn dòng hợp lệ -> phải vắng mặt trên C360).
+        -- Ngẫu nhiên: mỗi lần chạy xét một nhóm người khác, nhiều lần chạy phủ được nhiều người hơn.
         SELECT MA_CD FROM DHUB.MIR_VSS_HO_GD_NHANKHAU
         GROUP  BY MA_CD
         HAVING COUNT(DISTINCT MA_HO_GD) >= 2
@@ -101,9 +101,9 @@ BEGIN
                      AND DECODE(c.MA_XA_GOC, e.MA_XA, 1, 0) = 1
                      AND DECODE(c.NGAY_SINH_GOC, e.NGAY_SINH, 1, 0) = 1
                      AND DECODE(c.SO_CMTND_GOC, e.SO_CMTND, 1, 0) = 1
-                     -- dong moi nhat co CCCD 12 so thi C360 phai mang dung so do.
-                     -- NVL: REGEXP_LIKE(NULL) la "khong biet", NOT cua no cung "khong biet" -> nguoi
-                     -- khong co CCCD bi tinh nham la khong khop.
+                     -- dòng mới nhất có CCCD 12 số thì C360 phải mang đúng số đó.
+                     -- NVL: REGEXP_LIKE(NULL) là "không biết", NOT của nó cũng "không biết" -> người
+                     -- không có CCCD bị tính nhầm là không khớp.
                      AND (NOT REGEXP_LIKE(NVL(TRIM(e.SO_CCCD), '-'), '^[0-9]{12}$')
                           OR c.SO_DINH_DANH = TRIM(e.SO_CCCD))
                     THEN 1 ELSE 0 END AS KHOP
@@ -113,17 +113,17 @@ BEGIN
     )
     SELECT v_run, 'MIRROR_C360', 'NHIEU_HO_MAU', 'MAU', COUNT(*), NVL(SUM(KHOP), 0),
            CASE WHEN COUNT(*) = NVL(SUM(KHOP), 0) THEN 'DAT' ELSE 'LECH' END,
-           -- danh sach co the dai hon 4000 ky tu (gioi han chuoi): cat truoc roi moi noi chu vao
+           -- danh sách có thể dài hơn 4000 ký tự (giới hạn chuỗi): cắt trước rồi mới nối chữ vào
            CASE WHEN COUNT(*) > NVL(SUM(KHOP), 0) THEN
                'Khong khop: ' || SUBSTR(LISTAGG(CASE WHEN KHOP = 0 THEN MA_CD END, ', ' ON OVERFLOW TRUNCATE)
                                         WITHIN GROUP (ORDER BY MA_CD), 1, 480)
            END
     FROM   so;
 
-    -- ===== 2c. Khong con nguoi tren C360 ma Mirror khong con dong hop le (bi xoa het / bi loai) =====
-    -- Cung voi 2a (2 so bang nhau) -> tap nguoi 2 ben trung khop hoan toan.
+    -- 2c. Không còn người trên C360 mà Mirror không còn dòng hợp lệ (bị xóa hết / bị loại)
+    -- Cùng với 2a (2 số bằng nhau) -> tập người 2 bên trùng khớp hoàn toàn.
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA, GHI_CHU)
-    -- Dem du moi ma con sot, chi lay 20 ma dau lam vi du
+    -- Đếm đủ mọi mã còn sót, chỉ lấy 20 mã đầu làm ví dụ
     SELECT v_run, 'MIRROR_C360', 'CON_SOT', 'TONG', 0, COUNT(*),
            CASE WHEN COUNT(*) = 0 THEN 'DAT' ELSE 'LECH' END,
            CASE WHEN COUNT(*) > 0 THEN SUBSTR('Vi du: ' || LISTAGG(CASE WHEN STT <= 20 THEN MA_CD END, ', ')
@@ -136,14 +136,14 @@ BEGIN
                    AND  NVL(m.TYPEID, 'ZZ') NOT IN ('GT', 'GM', 'GG', 'GK')
                    AND  NVL(m.TRANG_THAI_DUYET, 0) NOT IN (1, 3, 4)));
 
-    -- ===== 3. Chat luong: so dong sach hoan toan va so dong dinh tung co (chi thong ke) =====
-    -- GIA_TRI_1 = tong so dong C360, GIA_TRI_2 = so dong cua chi tieu
+    -- 3. Chất lượng: số dòng sạch hoàn toàn và số dòng dính từng cờ (chỉ thống kê)
+    -- GIA_TRI_1 = tổng số dòng C360, GIA_TRI_2 = số dòng của chỉ tiêu
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA)
     SELECT v_run, 'CHAT_LUONG', 'SACH_HOAN_TOAN', 'TONG', COUNT(*),
            COUNT(CASE WHEN DQ_FLAGS IS NULL THEN 1 END), 'THONG_KE'
     FROM   DHUB.C360_THONG_TIN_CA_NHAN;
 
-    -- so khop ca ma co (';X;') de 'XA_KHONG_MAP' khong khop nham vao chuoi khac
+    -- so khớp cả mã cờ (';X;') để 'XA_KHONG_MAP' không khớp nhầm vào chuỗi khác
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA)
     SELECT v_run, 'CHAT_LUONG', 'CO_LOI', f.COLUMN_VALUE,
            (SELECT COUNT(*) FROM DHUB.C360_THONG_TIN_CA_NHAN),

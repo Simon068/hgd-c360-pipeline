@@ -1,8 +1,8 @@
-# Moi truong local cho pipeline HGD -> Mirror -> C360.
-# May 16 GB RAM (WSL gioi han 8 GB): KHONG bat tat ca cung luc. Bat theo profile:
-#   docker compose up -d                                 -> chi Oracle
+# Môi trường local cho pipeline HGD -> Mirror -> C360.
+# Máy 16 GB RAM (WSL giới hạn 8 GB): không bật tất cả cùng lúc. Bật theo profile:
+#   docker compose up -d                                 -> chỉ Oracle
 #   docker compose --profile cdc up -d                   -> + Kafka, Kafka Connect (Debezium)
-#   docker compose --profile cdc --profile ui up -d      -> + Kafka UI (chi bat khi can xem topic / LAG)
+#   docker compose --profile cdc --profile ui up -d      -> + Kafka UI (chỉ bật khi cần xem topic / LAG)
 #   docker compose --profile bi up -d --build            -> + Superset (Dashboard BI), http://localhost:8088
 #   docker compose --profile api up -d --build           -> + REST API C360, http://localhost:8000/docs
 #   docker compose --profile cdc --profile airflow up -d --build   -> + Airflow, http://localhost:8080
@@ -15,7 +15,7 @@ services:
     ports: ["1521:1521"]
     environment:
       ORACLE_PASSWORD: ${ORACLE_PASSWORD:?Dat ORACLE_PASSWORD trong docker/.env}
-      # SYSDATE / SYSTIMESTAMP theo gio Viet Nam (sat may chu that). Doi gia tri nay can dung lai container.
+      # SYSDATE / SYSTIMESTAMP theo giờ Việt Nam (sát máy chủ thật). Đổi giá trị này cần dựng lại container.
       TZ: Asia/Ho_Chi_Minh
     volumes:
       - oracle-data:/opt/oracle/oradata
@@ -25,7 +25,7 @@ services:
       interval: 15s
       timeout: 10s
       retries: 40
-    # SGA 1,5 GB + PGA toi da 2 GB = 3,5 GB, chua tinh tien trinh. 3 GB lam container bi kill (exit 137).
+    # SGA 1,5 GB + PGA tối đa 2 GB = 3,5 GB, chưa tính tiến trình. 3 GB làm container bị kill (exit 137).
     mem_limit: 4g
 
   kafka:
@@ -50,15 +50,15 @@ services:
 
   connect:
     profiles: ["cdc"]
-    # Debezium Connect co san Oracle source + JDBC sink connector.
-    # Dung 3.x: Debezium ho tro Oracle 23ai tu dong 3.x (2.7 khong ho tro); DB dang chay la 26ai Free 23.26.
-    # Ghim ban .Final de chay lai cho cung ket qua.
+    # Debezium Connect có sẵn Oracle source + JDBC sink connector.
+    # Dùng 3.x: Debezium hỗ trợ Oracle 23ai từ dòng 3.x (2.7 không hỗ trợ); DB đang chạy là 26ai Free 23.26.
+    # Ghim bản .Final để chạy lại cho cùng kết quả.
     image: quay.io/debezium/connect:3.7.1.Final
     container_name: connect
     depends_on: [kafka]
     ports: ["8083:8083"]
-    # Driver Oracle KHONG di kem image: mount vao thu muc plugin cua tung connector
-    # (moi plugin co classloader rieng, dat o /kafka/libs chung thi connector khong thay).
+    # Driver Oracle không đi kèm image: mount vào thư mục plugin của từng connector
+    # (mỗi plugin có classloader riêng, đặt ở /kafka/libs chung thì connector không thấy).
     volumes:
       - ../jars/ojdbc11.jar:/kafka/connect/debezium-connector-oracle/ojdbc11.jar:ro
       - ../jars/ojdbc11.jar:/kafka/connect/debezium-connector-jdbc/ojdbc11.jar:ro
@@ -69,15 +69,15 @@ services:
       OFFSET_STORAGE_TOPIC: _connect_offsets
       STATUS_STORAGE_TOPIC: _connect_status
       HEAP_OPTS: "-Xms512m -Xmx1g"
-      # Connector JSON viet "${env:DBZ_PASSWORD}" thay vi mat khau that (De muc 5, Code & Cau hinh: khong hard-code):
-      # worker doc gia tri tu bien moi truong cua container luc chay.
+      # Connector JSON viết "${env:DBZ_PASSWORD}" thay vì mật khẩu thật (Đề mục 5, Code & Cấu hình: không hard-code):
+      # worker đọc giá trị từ biến môi trường của container lúc chạy.
       CONNECT_CONFIG_PROVIDERS: env
       CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
       DBZ_USER: ${DBZ_USER:?Dat DBZ_USER trong docker/.env}
       DBZ_PASSWORD: ${DBZ_PASSWORD:?Dat DBZ_PASSWORD trong docker/.env}
       DST_USER: ${DST_USER:?Dat DST_USER trong docker/.env}
       DST_PASSWORD: ${DST_PASSWORD:?Dat DST_PASSWORD trong docker/.env}
-      # Dia chi DB / Kafka ben trong Docker network, connector JSON doc qua ${env:...}
+      # Địa chỉ DB / Kafka bên trong Docker network, connector JSON đọc qua ${env:...}
       CONNECT_DB_HOST: ${CONNECT_DB_HOST:?Dat CONNECT_DB_HOST trong docker/.env}
       CONNECT_DB_PORT: ${CONNECT_DB_PORT:?Dat CONNECT_DB_PORT trong docker/.env}
       ORACLE_CDB: ${ORACLE_CDB:?Dat ORACLE_CDB trong docker/.env}
@@ -86,8 +86,8 @@ services:
     mem_limit: 1536m
 
   kafka-ui:
-    # Profile rieng: chi de xem, pipeline khong can no (tiet kiem 512 MB khi khong dung).
-    # Phu thuoc kafka / connect (profile cdc) nen phai bat kem --profile cdc.
+    # Profile riêng: chỉ để xem, pipeline không cần nó (tiết kiệm 512 MB khi không dùng).
+    # Phụ thuộc kafka / connect (profile cdc) nên phải bật kèm --profile cdc.
     profiles: ["ui"]
     image: provectuslabs/kafka-ui:latest
     container_name: kafka-ui
@@ -101,8 +101,8 @@ services:
     mem_limit: 512m
 
   superset:
-    # Dashboard BI ban gon: 1 container, metadata SQLite tren volume, khong Redis / Celery.
-    # Bat: docker compose --profile bi up -d --build   (chi can oracle, khong can cdc)
+    # Dashboard BI bản gọn: 1 container, metadata SQLite trên volume, không Redis / Celery.
+    # Bật: docker compose --profile bi up -d --build   (chỉ cần oracle, không cần cdc)
     profiles: ["bi"]
     build: ./superset
     image: hgd-superset:6.1.0
@@ -121,9 +121,9 @@ services:
     mem_limit: 1536m
 
   api:
-    # REST API tra cuu C360 (De Phan 3 muc 3): FastAPI + uvicorn, 1 tien trinh.
-    # Bat: docker compose --profile api up -d --build   (chi can oracle)
-    # Key dang ky tren may bang: python -m api.dang_ky_key (xem api/dang_ky_key.py)
+    # REST API tra cứu C360 (Đề Phần 3 mục 3): FastAPI + uvicorn, 1 tiến trình.
+    # Bật: docker compose --profile api up -d --build   (chỉ cần oracle)
+    # Key đăng ký trên máy bằng: python -m api.dang_ky_key (xem api/dang_ky_key.py)
     profiles: ["api"]
     build: ../api
     image: hgd-c360-api:1.0
@@ -133,20 +133,20 @@ services:
     environment:
       API_USER: ${API_USER:?Dat API_USER trong docker/.env}
       API_PASSWORD: ${API_PASSWORD:?Dat API_PASSWORD trong docker/.env}
-      # trong Docker network goi Oracle theo ten service, khong qua localhost
+      # trong Docker network gọi Oracle theo tên service, không qua localhost
       API_DSN: oracle:1521/${ORACLE_PDB:?Dat ORACLE_PDB trong docker/.env}
     mem_limit: 256m
 
   airflow:
-    # Lap lich job (De tuan 4): 1 container "airflow standalone" (scheduler, dag-processor,
-    # api-server, triggerer), LocalExecutor, metadata SQLite tren volume.
-    # Task Full Load chay Spark ngay trong container (~2 GB): tat Superset truoc khi chay DAG khoi tao.
+    # Lập lịch job (Đề tuần 4): 1 container "airflow standalone" (scheduler, dag-processor,
+    # api-server, triggerer), LocalExecutor, metadata SQLite trên volume.
+    # Task Full Load chạy Spark ngay trong container (~2 GB): tắt Superset trước khi chạy DAG khởi tạo.
     profiles: ["airflow"]
     build: ./airflow
     image: hgd-airflow:3.4.1
     container_name: airflow
-    # Ghi san mat khau admin tu docker/.env: SimpleAuthManager thay user da co trong file
-    # thi dung luon, khong tu sinh mat khau va khong in ra log.
+    # Ghi sẵn mật khẩu admin từ docker/.env: SimpleAuthManager thấy user đã có trong file
+    # thì dùng luôn, không tự sinh mật khẩu và không in ra log.
     command:
       - bash
       - -c
@@ -159,10 +159,10 @@ services:
     environment:
       AIRFLOW__CORE__DAGS_FOLDER: /opt/hgd/dags
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
-      # Mac dinh DAG moi bi tam dung -> DAG doi soat khong tu chay theo lich tren moi truong moi
+      # Mặc định DAG mới bị tạm dừng -> DAG đối soát không tự chạy theo lịch trên môi trường mới
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
       AIRFLOW__CORE__DEFAULT_TIMEZONE: Asia/Ho_Chi_Minh
-      # Code generator / jobs mount vao /opt/hgd; ket noi lay tu day, khong mount docker/.env
+      # Code generator / jobs mount vào /opt/hgd; kết nối lấy từ đây, không mount docker/.env
       PYTHONPATH: /opt/hgd
       ORACLE_DSN: oracle:1521/${ORACLE_PDB:?Dat ORACLE_PDB trong docker/.env}
       SRC_USER: ${SRC_USER:?Dat SRC_USER trong docker/.env}

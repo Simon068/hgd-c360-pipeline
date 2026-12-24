@@ -1,15 +1,15 @@
-"""Script 2 - day bien dong (INSERT / UPDATE / DELETE) vao bang nguon VSS.
+"""Script 2: đẩy biến động (INSERT / UPDATE / DELETE) vào bảng nguồn VSS.
 
-De Phan 1 muc 1. Chay SAU khi pipeline da len, vd:
-    python -m generator.delta                      # tat ca kich ban, mac dinh
+Đề Phần 1 mục 1. Chạy sau khi pipeline đã lên, vd:
+    python -m generator.delta                      # tất cả kịch bản, mặc định
     python -m generator.delta --new-persons 100000 --n 200
     python -m generator.delta --only update_to_removed,delete_person --n 50
-    python -m generator.delta --batch 500 --sleep 2   # rai deu de xem lag CDC (De Phan 1 muc 3)
-    python -m generator.delta --dry-run               # chi lap ke hoach, khong ghi DB
+    python -m generator.delta --batch 500 --sleep 2   # rải đều để xem lag CDC (Đề Phần 1 mục 3)
+    python -m generator.delta --dry-run               # chỉ lập kế hoạch, không ghi DB
 
-Moi lan chay ghi file ket qua mong doi data/delta_<thoi_gian>.csv
-(kich ban, MA_CD, ... , C360 mong doi) de tuan 2 doi chieu voi C360 (De muc 5, Yeu cau khi nghiem thu).
-Thu muc data/ da nam trong .gitignore.
+Mỗi lần chạy ghi file kết quả mong đợi data/delta_<thoi_gian>.csv
+(kịch bản, MA_CD, ... , C360 mong đợi) để đối chiếu với C360 (Đề mục 5, Yêu cầu khi nghiệm thu).
+Thư mục data/ đã nằm trong .gitignore.
 """
 import argparse
 import csv
@@ -26,46 +26,46 @@ from generator.seed import person_types
 TABLE = "VSS.VSS_HO_GD_NHANKHAU"
 OUT_DIR = Path(__file__).resolve().parents[1] / "data"
 
-# Cot doc len de chon dong dich (khong doc ca 111 cot)
+# Cột đọc lên để chọn dòng đích (không đọc cả 111 cột)
 PICK_COLS = ["MA_CD", "MA_HO_GD", "TYPEID", "TRANG_THAI_DUYET", "MODIFY_DATE",
              "CREATED_DATE", "ID", "SO_CCCD", "SO_CMTND", "MA_XA", "MA_XA_LH", "MA_XA_KS",
              "NGAY_SINH"]
 
-# Ma xa khong map duoc (cung tap gia tri voi anomalies.dirty_address kind="invalid")
+# Mã xã không map được (cùng tập giá trị với anomalies.dirty_address kind="invalid")
 BAD_XA = (None, "00000", "99999")
 
-# Thu tu chay. Ten kich ban = cot "kich_ban" trong file ket qua.
+# Thứ tự chạy. Tên kịch bản = cột "kich_ban" trong file kết quả.
 SCENARIOS = [
-    "insert_new_batch",         # lo cong dan moi
-    "insert_new_household",     # cong dan cu them dong o ho moi, MODIFY_DATE moi hon
-    "update_add_cccd",          # bo sung CCCD 12 so
-    "update_fix_xa",            # ma xa sai -> dung
-    "update_fix_ngay_sinh",     # ngay sinh sai -> dung
-    "update_to_removed",        # TRANG_THAI_DUYET -> 4 hoac TYPEID -> 'GG'
-    "update_approve",           # duyet 1 -> 2
-    "update_change_ma_cd",      # doi MA_CD, luu ma cu vao MA_CD_OLD
-    "delete_newest_household",  # xoa dong ho moi nhat cua nguoi nhieu ho
-    "delete_person",            # xoa toan bo dong cua 1 cong dan
+    "insert_new_batch",         # lô công dân mới
+    "insert_new_household",     # công dân cũ thêm dòng ở hộ mới, MODIFY_DATE mới hơn
+    "update_add_cccd",          # bổ sung CCCD 12 số
+    "update_fix_xa",            # mã xã sai -> đúng
+    "update_fix_ngay_sinh",     # ngày sinh sai -> đúng
+    "update_to_removed",        # TRANG_THAI_DUYET -> 4 hoặc TYPEID -> 'GG'
+    "update_approve",           # duyệt 1 -> 2
+    "update_change_ma_cd",      # đổi MA_CD, lưu mã cũ vào MA_CD_OLD
+    "delete_newest_household",  # xóa dòng hộ mới nhất của người nhiều hộ
+    "delete_person",            # xóa toàn bộ dòng của 1 công dân
 ]
 
 G_CODES = {"GT", "GM", "GG", "GK"}
 
 
-# ---------- Doc trang thai nguon ----------
+# ---------- Đọc trạng thái nguồn ----------
 def is_valid(r):
-    """Bo loc nghiep vu cua De Phan 2 muc 1 (dong nao duoc len C360)."""
+    """Bộ lọc nghiệp vụ của Đề Phần 2 mục 1 (dòng nào được lên C360)."""
     return (r["TYPEID"] or "ZZ") not in G_CODES and (r["TRANG_THAI_DUYET"] or 0) not in (1, 3, 4)
 
 
 def is_bad_ngay_sinh(v, now):
-    """Ngay sinh 8 so nhung sai lich / ngoai khoang (cung quy uoc voi verify_seed muc 6)."""
+    """Ngày sinh 8 số nhưng sai lịch / ngoài khoảng (cùng quy ước với verify_seed mục 6)."""
     if v is None or v < 10000000 or v % 100 == 0:
-        return False                                  # NULL / rut gon: khong phai ca "sai"
+        return False                                  # NULL / rút gọn: không phải ca "sai"
     try:
         datetime.strptime(str(v), "%Y%m%d")
     except ValueError:
         return True
-    return not 19000101 <= v <= int(now.strftime("%Y%m%d"))   # QA #1: tu 1900 den hom nay
+    return not 19000101 <= v <= int(now.strftime("%Y%m%d"))   # giả định khoảng hợp lý (Đề Phần 2 mục 3): 1900 đến hôm nay
 
 
 def has_id12(r):
@@ -82,25 +82,25 @@ def load_state(conn):
         quoc_tich = cur.fetchall()
         cur.execute(f"SELECT {', '.join(catalogs.DANTOC_COLUMNS)} FROM VSS.VSS_DM_DANTOC")
         dan_toc = cur.fetchall()
-        # Moc thoi gian lay tu DB (cung dong ho voi SYSDATE trong apply()),
-        # khong dung gio may Python: lech mui gio se lam dong "moi hon" thanh cu hon.
+        # Mốc thời gian lấy từ DB (cùng đồng hồ với SYSDATE trong apply()),
+        # không dùng giờ máy Python: lệch múi giờ sẽ làm dòng "mới hơn" thành cũ hơn.
         cur.execute("SELECT SYSDATE FROM dual")
         db_now = cur.fetchone()[0]
     return rows, dbhc, quoc_tich, dan_toc, db_now
 
 
 def next_numbers(rows):
-    """So thu tu MA_CD / MA_HO_GD tiep theo (ma '01xxxxxxxx', 'HGDxxxxxxxxx')."""
+    """Số thứ tự MA_CD / MA_HO_GD tiếp theo (mã '01xxxxxxxx', 'HGDxxxxxxxxx')."""
     cd = max(int(r["MA_CD"][2:]) for r in rows if r["MA_CD"].startswith("01")) + 1
     ho = max(int(r["MA_HO_GD"][3:]) for r in rows if r["MA_HO_GD"].startswith("HGD")) + 1
     return cd, ho
 
 
-# ---------- Lap ke hoach (khong dung DB, test duoc rieng) ----------
+# ---------- Lập kế hoạch (không dùng DB) ----------
 def plan(rng, rows, lookups, n):
-    """Chon dong dich cho tung kich ban UPDATE/DELETE. Moi cong dan chi dung o 1 kich ban.
+    """Chọn dòng đích cho từng kịch bản UPDATE/DELETE. Mỗi công dân chỉ thuộc 1 kịch bản.
 
-    Tra ve list action: dict(kich_ban, loai, ma_cd, ma_ho_gd, set, mong_doi, ...).
+    Trả về list action: dict(kich_ban, loai, ma_cd, ma_ho_gd, set, mong_doi, ...).
     """
     by_cd = {}
     for r in rows:
@@ -131,9 +131,9 @@ def plan(rng, rows, lookups, n):
         cccd = f"0{rng.randint(1, 99):02d}{rng.randint(0, 3)}{rng.randint(0, 99):02d}{rng.randint(0, 999999):06d}"
         add("update_add_cccd", "update", r, {"SO_CCCD": cccd}, "go co KHONG_SO_DINH_DANH")
 
-    # ma xa sai -> dung (dong thoi sua MA_TINH cho khop xa)
-    # Khong loc bo nguoi co xa LH/KS cung sai: giu du lieu nhu thuc te,
-    # chi ghi ky vong dung voi tung nguoi (co xa nhom LH/KS van con neu nhom do van sai).
+    # mã xã sai -> đúng (đồng thời sửa MA_TINH cho khớp xã)
+    # Không lọc bỏ người có xã LH/KS cũng sai: giữ dữ liệu như thực tế,
+    # chỉ ghi kỳ vọng đúng với từng người (cờ xã nhóm LH/KS vẫn còn nếu nhóm đó vẫn sai).
     bad_xa = [x for x in single_valid if x["MA_XA"] in BAD_XA]
     for r in take(bad_xa, n):
         tinh, xa = rng.choice(lookups["current_xa"])
@@ -156,7 +156,7 @@ def plan(rng, rows, lookups, n):
     for r in take(pending, n):
         add("update_approve", "update", r, {"TRANG_THAI_DUYET": 2}, "xuat hien tren C360")
 
-    # doi MA_CD, luu ma cu (ma moi gan luc chay, xem apply())
+    # đổi MA_CD, lưu mã cũ (mã mới gán lúc chạy, xem apply())
     for r in take(single_valid, n):
         add("update_change_ma_cd", "change_ma_cd", r, {}, "ma moi co, ma cu bien mat")
 
@@ -176,9 +176,9 @@ def plan(rng, rows, lookups, n):
 
 
 def new_batch(rng, fake, n_persons, lookups, quoc_tich, start_cd, start_ho, now):
-    """lo cong dan moi, dung lai logic Script 1 (co ca du lieu ban, ca bi loc).
+    """Lô công dân mới, dùng lại logic Script 1 (có cả dữ liệu bẩn, cả bị lọc).
 
-    now: SYSDATE cua DB (xem load_state), khong dung gio may Python.
+    now: SYSDATE của DB (xem load_state), không dùng giờ máy Python.
     """
     people = citizens.make_people(rng, fake, n_persons, lookups, start_cd, start_ho)
     citizens.apply_business_status(rng, people)
@@ -195,7 +195,7 @@ def _batches(items, size):
 
 
 def apply(conn, rng, actions, args, next_cd, next_ho):
-    """Thuc thi tung action, commit theo lo, nghi --sleep giay giua cac lo."""
+    """Thực thi từng action, commit theo lô, nghỉ --sleep giây giữa các lô."""
     cols = citizens.PERSON_COLUMNS
     with conn.cursor() as cur:
         for chunk in _batches(actions, args.batch):
@@ -248,9 +248,9 @@ def insert_batch(conn, people, args):
                 time.sleep(args.sleep)
 
 
-# ---------- Kiem tra sau khi chay ----------
+# ---------- Kiểm tra sau khi chạy ----------
 def check(conn, actions):
-    """Doc lai nguon, dem so action co hieu luc dung theo tung kich ban."""
+    """Đọc lại nguồn, đếm số action có hiệu lực đúng theo từng kịch bản."""
     ok = {}
     with conn.cursor() as cur:
         for a in actions:

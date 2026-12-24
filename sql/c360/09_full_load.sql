@@ -1,37 +1,44 @@
--- Full Load C360: nap lai toan bo bang C360 tu view chuan hoa (De Phan 2 muc 5).
--- Tao / cap nhat bang user DHUB:
---   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/09_full_load.sql
--- Chay:  EXEC DHUB.C360_FULL_LOAD
+-- Full Load C360: nạp lại toàn bộ bảng C360 từ view chuẩn hóa (Đề Phần 2 mục 5).
+-- Tạo / cập nhật bằng user DHUB:
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/09_full_load.sql
+-- Chạy: EXEC DHUB.C360_FULL_LOAD
 --
--- Cac buoc:
---   1. Dat TAM_DUNG = 1. Lo Near Real-time dang chay giu khoa dong nay, nen lenh UPDATE tu CHO
---      den khi lo do COMMIT xong; tu day Near Real-time thay co la dung.
---   2. TRUNCATE bang C360.
---   3. Xoa cac dong Queue dang thay, ROI MOI doc Mirror. Thu tu nay quan trong:
---        * dong Queue da xoa -> thay doi cua no da COMMIT truoc luc doc -> chac chan co trong ban nap
---        * thay doi COMMIT sau buoc xoa -> dong Queue con nguyen -> phut sau Near Real-time xu ly
---   4. Nap tu view 05, go co, COMMIT 1 lan.
+-- Các bước:
+--   1. Đọc cờ (SELECT ... FOR UPDATE) rồi đặt TAM_DUNG = 1. Lô Near Real-time / Full Load khác đang
+--      giữ khóa dòng này thì lệnh đọc tự chờ đến khi lô đó COMMIT xong; từ đây Near Real-time thấy cờ và dừng.
+--   2. TRUNCATE bảng C360.
+--   3. Xóa các dòng Queue đang thấy rồi mới đọc Mirror. Thứ tự này quan trọng:
+--        dòng Queue đã xóa -> thay đổi của nó đã COMMIT trước lúc đọc -> chắc chắn có trong bản nạp,
+--        thay đổi COMMIT sau bước xóa -> dòng Queue còn nguyên -> phút sau Near Real-time xử lý.
+--   4. Xóa C360 lần nữa (bình thường 0 dòng), nạp từ view 05, gỡ cờ, COMMIT một lần.
+--      Lý do: hai Full Load chạy chồng, lần kia gỡ cờ sau khi nạp xong, lần này TRUNCATE sau đó thì
+--      Near Real-time có thể ghi vài dòng trước khi lần này khóa được Sync Control.
 --
--- Hong giua chung: Queue duoc ROLLBACK. Neu da TRUNCATE thi GIU co tam dung (C360 dang trong,
--- cho Near Real-time chay se ra bang thieu nguoi) -> sua loi roi chay lai C360_FULL_LOAD.
+-- Hỏng sau TRUNCATE: Queue được ROLLBACK, cờ đặt lại = 1 (C360 đang trống, cho Near Real-time chạy
+-- sẽ ra bảng thiếu người) -> sửa lỗi rồi chạy lại C360_FULL_LOAD.
+-- Hỏng trước TRUNCATE: chỉ gỡ cờ nếu lúc bắt đầu cờ = 0. Cờ đã = 1 từ trước nghĩa là Full Load khác
+-- đang chạy hoặc lần trước hỏng sau TRUNCATE, gỡ cờ thì Near Real-time chạy lúc bảng đang trống.
 
 CREATE OR REPLACE PROCEDURE DHUB.C360_FULL_LOAD AS
     v_bat_dau      TIMESTAMP := SYSTIMESTAMP;
+    v_co_truoc     NUMBER;
     v_da_truncate  BOOLEAN   := FALSE;
     v_tam_dung     NUMBER;
     v_so_dong      NUMBER;
     v_loi          VARCHAR2(2000);
 BEGIN
+    SELECT TAM_DUNG INTO v_co_truoc FROM DHUB.C360_SYNC_CONTROL WHERE ID = 1 FOR UPDATE;
     UPDATE DHUB.C360_SYNC_CONTROL SET TAM_DUNG = 1, CAP_NHAT_LUC = SYSDATE WHERE ID = 1;
     COMMIT;
 
     EXECUTE IMMEDIATE 'TRUNCATE TABLE DHUB.C360_THONG_TIN_CA_NHAN';
     v_da_truncate := TRUE;
 
-    -- TRUNCATE tu COMMIT nen phai khoa lai: chan 2 Full Load chay cung luc
+    -- TRUNCATE tự COMMIT nên phải khóa lại, chặn 2 Full Load chạy cùng lúc
     SELECT TAM_DUNG INTO v_tam_dung FROM DHUB.C360_SYNC_CONTROL WHERE ID = 1 FOR UPDATE;
 
     DELETE FROM DHUB.C360_QUEUE;
+    DELETE FROM DHUB.C360_THONG_TIN_CA_NHAN;
 
     INSERT /*+ APPEND */ INTO DHUB.C360_THONG_TIN_CA_NHAN (
         MA_CD, MA_CD_OLD, MA_HO_GD, ID, HO_TEN, HO_TEN_KHONG_DAU, GIOI_TINH, IS_ALIVE,
@@ -60,7 +67,9 @@ EXCEPTION
     WHEN OTHERS THEN
         v_loi := SUBSTR(SQLERRM, 1, 2000);
         ROLLBACK;
-        IF NOT v_da_truncate THEN
+        IF v_da_truncate THEN
+            UPDATE DHUB.C360_SYNC_CONTROL SET TAM_DUNG = 1, CAP_NHAT_LUC = SYSDATE WHERE ID = 1;
+        ELSIF v_co_truoc = 0 THEN
             UPDATE DHUB.C360_SYNC_CONTROL SET TAM_DUNG = 0, CAP_NHAT_LUC = SYSDATE WHERE ID = 1;
         END IF;
         INSERT INTO DHUB.C360_SYNC_LOG (LOAI, BAT_DAU, KET_THUC, TRANG_THAI, LOI)

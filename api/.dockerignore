@@ -2,5 +2,5 @@ __pycache__/
 *.pyc
 Dockerfile
 .dockerignore
-# Script dang ky key chay tren may (can generator/), khong dua vao image
+# Script đăng ký key chạy trên máy (cần generator/), không đưa vào image
 dang_ky_key.py

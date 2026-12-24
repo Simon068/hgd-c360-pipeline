@@ -1,4 +1,4 @@
--- Chay bang SYS (mat khau lay tu docker/.env, KHONG ghi vao file):
+-- Tạo user nguồn VSS và user đích DHUB. Chạy bằng SYS (mật khẩu lấy từ docker/.env, không ghi vào file):
 --   sqlplus sys/<ORACLE_PASSWORD>@//localhost:1521/FREEPDB1 as sysdba @/opt/sql/source/00_create_users.sql <SRC_PASSWORD> <DST_PASSWORD>
 SET VERIFY OFF
 CREATE USER VSS IDENTIFIED BY "&1"

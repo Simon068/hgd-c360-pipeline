@@ -16,6 +16,7 @@
     "message.key.columns": "VSS.VSS_HO_GD_NHANKHAU:MA_CD,MA_HO_GD",
 
     "snapshot.mode": "no_data",
+    "internal.log.mining.transaction.snapshot.boundary.mode": "all",
 
     "schema.history.internal.kafka.bootstrap.servers": "${env:KAFKA_BOOTSTRAP_INTERNAL}",
     "schema.history.internal.kafka.topic": "_schema_history_vss",

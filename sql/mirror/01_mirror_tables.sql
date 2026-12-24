@@ -1,13 +1,13 @@
--- Bang Mirror tren DB dich (schema DHUB) - De Phan 1 muc 2.
--- Chay 1 lan bang user DHUB:
---   docker exec -it oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/mirror/01_mirror_tables.sql
+-- Bảng Mirror trên DB đích (schema DHUB), Đề Phần 1 mục 2.
+-- Chạy 1 lần bằng user DHUB:
+--   docker exec -it -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/mirror/01_mirror_tables.sql
 --
--- Quyet dinh thiet ke (giai thich chi tiet: docs/Basic_and_Detail_Design.md, Buoc 3):
---   * Cot giu nguyen 100% nhu nguon (ten, kieu, thu tu) de Full Load va CDC Sink map theo ten cot.
---   * Bang phang, KHONG partition theo MA_TINH nhu nguon.
---   * Unique Index (MA_CD, MA_HO_GD) KHONG tao o day: job Full Load xoa index truoc khi nap
---     va tao lai sau khi nap xong (jobs/full_load.py).
---   * Danh muc dan toc / quoc tich giu PK(ID) nhu nguon; DBHC khong co PK nhu nguon.
+-- Thiết kế (chi tiết ở docs/Basic_and_Detail_Design.md, Bước 3):
+--   * Cột giữ nguyên 100% như nguồn (tên, kiểu, thứ tự) để Full Load và CDC Sink map theo tên cột.
+--   * Bảng phẳng, không partition theo MA_TINH như nguồn.
+--   * Unique Index (MA_CD, MA_HO_GD) không tạo ở đây: job Full Load xóa index trước khi nạp
+--     và tạo lại sau khi nạp xong (jobs/full_load.py).
+--   * Danh mục dân tộc / quốc tịch giữ PK(ID) như nguồn; DBHC không có PK như nguồn.
 
 CREATE TABLE DHUB.MIR_VSS_HO_GD_NHANKHAU (
     MA_CD                    VARCHAR2(30 BYTE) NOT NULL,
@@ -133,7 +133,7 @@ CREATE TABLE DHUB.MIR_VSS_DM_DANTOC (
     CONSTRAINT PK_MIR_VSS_DM_DANTOC PRIMARY KEY (ID)
 );
 
--- Bang 2.3: danh muc quoc tich
+-- Bảng 2.3: danh mục quốc tịch
 CREATE TABLE DHUB.MIR_VSS_DM_QUOC_TICH (
     ID              NUMBER(19)          NOT NULL,
     MA              VARCHAR2(2 CHAR)    NOT NULL,
@@ -141,7 +141,7 @@ CREATE TABLE DHUB.MIR_VSS_DM_QUOC_TICH (
     CONSTRAINT PK_MIR_VSS_DM_QUOC_TICH PRIMARY KEY (ID)
 );
 
--- Bang 2.4: danh muc don vi hanh chinh
+-- Bảng 2.4: danh mục đơn vị hành chính
 CREATE TABLE DHUB.MIR_VSS_DM_DBHC (
     MA_DBHC             VARCHAR2(5 BYTE),
     MA_CHA              VARCHAR2(5 BYTE),

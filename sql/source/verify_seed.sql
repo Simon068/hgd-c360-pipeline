@@ -1,9 +1,9 @@
--- Kiem chung du lieu sau khi chay Script 1 (python -m generator.seed).
--- Chay bang user VSS:
---   docker exec -it oracle sqlplus vss/<SRC_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/source/verify_seed.sql
--- Doi chieu so dong tung ca voi bang "So dong theo tung ca" ma seed.py in ra.
--- Ten ca khop tag cua seed.py; muc ma tinh / ma xa / so dien thoai bo tien to cua tag
--- (vd tag tinh_0nn = dang 0nn o nhom MA_TINH).
+-- Kiểm chứng dữ liệu sau khi chạy Script 1 (python -m generator.seed).
+-- Chạy bằng user VSS:
+--   docker exec -it -e NLS_LANG=.AL32UTF8 oracle sqlplus vss/<SRC_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/source/verify_seed.sql
+-- Đối chiếu số dòng từng ca với bảng "So dong theo tung ca" mà seed.py in ra.
+-- Tên ca khớp tag của seed.py; mục 4-9 (mã tỉnh, mã xã, ngày sinh, giấy tờ, số điện thoại, quốc tịch)
+-- bỏ tiền tố của tag (vd tag tinh_0nn = dạng 0nn ở mục 4, ngay_sinh_year_only = year_only ở mục 6).
 
 SET DEFINE OFF
 SET FEEDBACK OFF
@@ -198,7 +198,7 @@ SELECT nhom, ca, COUNT(*) so_dong FROM c GROUP BY nhom, ca ORDER BY nhom, ca;
 
 PROMPT
 PROMPT == 6. Ngay sinh
-PROMPT    full = 8 so, dung lich, tu 19000101 den hom nay (QA #1)
+PROMPT    full = 8 so, dung lich, tu 19000101 den hom nay
 PROMPT    year_only o day = ngay_sinh_year_only + dup_older_year_only cua seed.py
 PROMPT    invalid gom ca 17500101 (moc duoi) va 20400101 (tuong lai)
 SELECT ca, COUNT(*) so_dong, ROUND(100 * RATIO_TO_REPORT(COUNT(*)) OVER (), 1) pct FROM (
@@ -287,7 +287,7 @@ GROUP BY CASE WHEN ho_ten <> TRIM(REGEXP_REPLACE(ho_ten, ' {2,}', ' '))
 ORDER BY 1;
 
 PROMPT
-PROMPT == 12. Danh muc dia ban (CSV that, QA #3): so dong theo cap va hieu luc
+PROMPT == 12. Danh muc dia ban (CSV that): so dong theo cap va hieu luc
 PROMPT    mong doi: 36 tinh, 3322 xa dang hieu luc; vi du cua De '34' (Thai Binh) va '00013' da het hieu luc
 PROMPT    luu y: CSV ghi IS_CAP_XA = 1 cho moi dong HET hieu luc, ke ca tinh cu ('34') va huyen cu,
 PROMPT    nen nhom 'xa / het_hieu_luc' gom ca tinh, huyen cu; chi cac dong hieu_luc phan cap dung theo IS_CAP_XA
@@ -306,7 +306,7 @@ WHERE ma_dbhc IN ('34', '00013') ORDER BY ma_dbhc, ngay_het_hieu_luc;
 
 PROMPT
 PROMPT == 12b. Ca xa mo ho: ma cu nam trong MA_DBHC_SN cua >= 2 xa dang hieu luc
-PROMPT    mong doi dung 2 dong do generator them (QA #4): 00006 (so_tinh = 1), 11956 (so_tinh = 2)
+PROMPT    mong doi dung 2 dong do generator them: 00006 (so_tinh = 1), 11956 (so_tinh = 2)
 COLUMN ma_cu FORMAT A6
 COLUMN xa_moi FORMAT A20
 WITH tinh AS (

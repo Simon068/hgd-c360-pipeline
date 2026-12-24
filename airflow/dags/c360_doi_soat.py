@@ -1,7 +1,7 @@
-"""Doi soat Nguon <-> Mirror <-> C360 (De Phan 3 muc 1): chay hang ngay 01:00, chay tay truoc / sau bien dong.
+"""Đối soát Nguồn <-> Mirror <-> C360 (Đề Phần 3 mục 1): chạy hằng ngày 01:00, chạy tay trước / sau biến động.
 
-Co chi tieu LECH thi task loi va thu lai sau 5 phut: lech do CDC / Near Real-time chua kip se tu het,
-lech that thi van loi sau het luot thu. Ket qua tung lan o DHUB.RECON_RUN / RECON_KET_QUA.
+Có chỉ tiêu LECH thì task lỗi và thử lại sau 5 phút: lệch do CDC / Near Real-time chưa kịp sẽ tự hết,
+lệch thật thì vẫn lỗi sau hết lượt thử. Kết quả từng lần ở DHUB.RECON_RUN / RECON_KET_QUA.
 """
 from datetime import timedelta
 
@@ -25,8 +25,8 @@ with DAG(
 
     @task
     def doi_soat(params=None):
-        # Doc ID cua chinh lan goi (CURRVAL cua identity, cung phien): co nguoi chay tay
-        # RECON_CHAY cung luc thi MAX(ID) co the la lan cua nguoi khac
+        # Đọc ID của chính lần gọi (CURRVAL của identity, cùng phiên): có người chạy tay
+        # RECON_CHAY cùng lúc thì MAX(ID) có thể là lần của người khác
         with db.connect("dst") as conn, conn.cursor() as cur:
             cur.execute("BEGIN DHUB.RECON_CHAY(p_so_mau => :n); END;", n=params["so_mau"])
             cur.execute("SELECT SEQUENCE_NAME FROM USER_TAB_IDENTITY_COLS WHERE TABLE_NAME = 'RECON_RUN'")

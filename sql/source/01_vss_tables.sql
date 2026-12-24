@@ -1,4 +1,4 @@
--- Bang 2.1: thong tin nhan khau
+-- Bảng 2.1: thông tin nhân khẩu
 CREATE TABLE VSS.VSS_HO_GD_NHANKHAU (
     MA_CD                    VARCHAR2(30 BYTE) NOT NULL,
     MA_CN                    VARCHAR2(30 BYTE),
@@ -116,7 +116,7 @@ PARTITION BY RANGE (MA_TINH) (
     PARTITION P_DEFAULT VALUES LESS THAN (MAXVALUE)
 );
 
--- Bang 2.2: danh muc dan toc
+-- Bảng 2.2: danh mục dân tộc
 CREATE TABLE VSS.VSS_DM_DANTOC (
     ID              NUMBER(19)          NOT NULL,
     CAN_CU          VARCHAR2(255 CHAR)  NOT NULL,
@@ -127,7 +127,7 @@ CREATE TABLE VSS.VSS_DM_DANTOC (
     CONSTRAINT PK_VSS_DM_DANTOC PRIMARY KEY (ID)
 );
 
--- Bang 2.3: danh muc quoc tich
+-- Bảng 2.3: danh mục quốc tịch
 CREATE TABLE VSS.VSS_DM_QUOC_TICH (
     ID              NUMBER(19)          NOT NULL,
     MA              VARCHAR2(2 CHAR)    NOT NULL,
@@ -135,7 +135,7 @@ CREATE TABLE VSS.VSS_DM_QUOC_TICH (
     CONSTRAINT PK_VSS_DM_QUOC_TICH PRIMARY KEY (ID)
 );
 
--- Bang 2.4: danh muc don vi hanh chinh
+-- Bảng 2.4: danh mục đơn vị hành chính
 CREATE TABLE VSS.VSS_DM_DBHC (
     MA_DBHC             VARCHAR2(5 BYTE),
     MA_CHA              VARCHAR2(5 BYTE),

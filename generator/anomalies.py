@@ -1,7 +1,7 @@
-"""Lam ban du lieu: moi kieu ban trong De la mot ham nho.
+"""Làm bẩn dữ liệu: mỗi kiểu bẩn trong Đề là một hàm nhỏ.
 
-Nguyen tac: nhan gia tri dung -> tra ve gia tri loi. Ty le lay tu config.py.
-Moi dong bi lam ban duoc gan tag trong row["_tags"] de thong ke.
+Nguyên tắc: nhận giá trị đúng -> trả về giá trị lỗi. Tỷ lệ lấy từ config.py.
+Mỗi dòng bị làm bẩn được gắn tag trong row["_tags"] để thống kê.
 """
 from generator import config
 
@@ -10,16 +10,16 @@ ADDRESS_GROUPS = [("MA_TINH", "MA_XA", ""), ("MA_TINH_LH", "MA_XA_LH", "_lh"),
 
 
 def pick(rng, dist):
-    """Boc tham 1 khoa theo ty le, vd {'current': 0.8, 'old': 0.06, ...}."""
+    """Bốc thăm 1 khóa theo tỷ lệ, vd {'current': 0.8, 'old': 0.06, ...}."""
     return rng.choices(list(dist), weights=list(dist.values()))[0]
 
 
-# ---------- Ma tinh ----------
+# ---------- Mã tỉnh ----------
 def tinh_0nn(tinh):                 # '01TTT' -> '001'
     return "0" + tinh[:2]
 
 
-def tinh_n_nn(rng, tinh):           # '01TTT' -> '01' hoac '1'
+def tinh_n_nn(rng, tinh):           # '01TTT' -> '01' hoặc '1'
     return rng.choice([tinh[:2], str(int(tinh[:2]))])
 
 
@@ -32,7 +32,7 @@ def tinh_invalid():
 
 
 def base_tinh(rng, tinh_moi, lookups):
-    """Tu ma tinh moi (NNTTT), co the doi sang ma tinh cu da sap nhap vao no (33TTT -> 34TTT)."""
+    """Từ mã tỉnh mới (NNTTT), có thể đổi sang mã tỉnh cũ đã sáp nhập vào nó (33TTT -> 34TTT)."""
     olds = lookups["old_tinh"].get(tinh_moi)
     if olds and rng.random() < config.MA_TINH_OLD_CODE_RATE:
         return rng.choice(olds), True
@@ -46,17 +46,17 @@ def dirty_tinh(rng, tinh, lookups):
     if kind == "invalid":
         return tinh_invalid(), "tinh_invalid"
 
-    base, is_old = base_tinh(rng, tinh, lookups)    # chon ma goc truoc, ap dinh dang sau
+    base, is_old = base_tinh(rng, tinh, lookups)    # chọn mã gốc trước, áp định dạng sau
     if kind == "nnttt":
         return base, ("tinh_old_code" if is_old else None)
     if kind == "0nn":
-        value, tag = tinh_0nn(base), "tinh_0nn"       # 34TTT -> '034' (vi du cua De)
+        value, tag = tinh_0nn(base), "tinh_0nn"       # 34TTT -> '034' (ví dụ của Đề)
     else:
-        value, tag = tinh_n_nn(rng, base), "tinh_n_nn"  # 34TTT -> '34' (vi du cua De)
+        value, tag = tinh_n_nn(rng, base), "tinh_n_nn"  # 34TTT -> '34' (ví dụ của Đề)
     return value, tag + ("_old" if is_old else "")
 
 
-# ---------- Ma xa (co the doi ca tinh de giu nhat quan) ----------
+# ---------- Mã xã (có thể đổi cả tỉnh để giữ nhất quán) ----------
 def xa_lost_zero(xa):               # '00004' -> '4'
     return str(int(xa))
 
@@ -71,7 +71,7 @@ def dirty_address(rng, row, tinh_col, xa_col, suffix, lookups):
     elif kind == "lost_zero":
         old_zero = [(t, x) for x, _, t in lookups["old_xa"] if x.startswith("0")]
         if old_zero and rng.random() < config.XA_LOST_ZERO_OLD_RATE:
-            tinh, xa = rng.choice(old_zero)             # ma cu '00013' -> '13' (vi du cua De)
+            tinh, xa = rng.choice(old_zero)             # mã cũ '00013' -> '13' (ví dụ của Đề)
             kind = "lost_zero_old"
         elif not xa.startswith("0"):
             tinh, xa = rng.choice([(t, x) for t, x in lookups["current_xa"] if x.startswith("0")])
@@ -82,7 +82,7 @@ def dirty_address(rng, row, tinh_col, xa_col, suffix, lookups):
     elif kind == "invalid":
         xa = rng.choice(["00000", "99999", None])
 
-    if kind == "tinh_mismatch":     # xa dung, tinh khai bao la tinh khac (giu dang NNTTT)
+    if kind == "tinh_mismatch":     # xã đúng, tỉnh khai báo là tỉnh khác (giữ dạng NNTTT)
         tinh = rng.choice([t for t in lookups["tinh_codes"] if t != tinh])
     else:
         tinh, tinh_tag = dirty_tinh(rng, tinh, lookups)
@@ -95,10 +95,10 @@ def dirty_address(rng, row, tinh_col, xa_col, suffix, lookups):
     row["_tags"].update(tags)
 
 
-# ---------- Ngay sinh ----------
+# ---------- Ngày sinh ----------
 def dirty_ngay_sinh(rng, row):
     v = row["NGAY_SINH"]
-    if v % 10000 == 0:              # dong ho cu da bi rut gon con nam sinh (citizens.py), giu nguyen
+    if v % 10000 == 0:              # dòng hộ cũ đã bị rút gọn còn năm sinh (citizens.py), giữ nguyên
         return
     y, m = v // 10000, (v // 100) % 100
     kind = pick(rng, config.NGAY_SINH_DIST)
@@ -115,12 +115,12 @@ def dirty_ngay_sinh(rng, row):
         row["_tags"].add(f"ngay_sinh_{kind}")
 
 
-# ---------- Giay to, SDT, quoc tich, dan toc, ho ten ----------
+# ---------- Giấy tờ, SĐT, quốc tịch, dân tộc, họ tên ----------
 def dirty_id_doc(rng, row):
-    if row["SO_CCCD"] is None:      # dong ho cu da bi bo CCCD (citizens.py), giu nguyen
+    if row["SO_CCCD"] is None:      # dòng hộ cũ đã bị bỏ CCCD (citizens.py), giữ nguyên
         return
     kind = pick(rng, config.ID_DOC_DIST)
-    if kind == "cccd_in_cmnd":      # so CCCD 12 so bi ghi vao o CMND (De Phan 2: "xet tiep SO_CMTND")
+    if kind == "cccd_in_cmnd":      # số CCCD 12 số bị ghi vào ô CMND (Đề Phần 2 mục 3: "xét tiếp SO_CMTND")
         row["SO_CCCD"], row["SO_CMTND"] = None, row["SO_CCCD"]
     elif kind == "cmnd9_only":
         row["SO_CCCD"] = None
@@ -184,9 +184,9 @@ def dirty_all(rng, rows, lookups, quoc_tich_rows):
         dirty_name(rng, row)
 
 def dup_so_dinh_danh(rng, rows):
-    """SUY RA TU De Phan 3 muc 3: mot so cong dan mang CCCD cua nguoi khac (2 MA_CD, 1 so dinh danh).
+    """Suy ra từ Đề Phần 3 mục 3: một số công dân mang CCCD của người khác (2 MA_CD, 1 số định danh).
 
-    Chi lay nguoi co 1 dong, dong do khong bi loc va co CCCD 12 so, de ca nay chac chan len C360.
+    Chỉ lấy người có 1 dòng, dòng đó không bị lọc và có CCCD 12 số, để ca này chắc chắn lên C360.
     """
     by_cd = {}
     for r in rows:
@@ -198,6 +198,6 @@ def dup_so_dinh_danh(rng, rows):
     if n == 0 or len(ok) < 2 * n:
         return
     picked = rng.sample(ok, 2 * n)
-    for src, dst in zip(picked[:n], picked[n:]):     # dst nhan CCCD cua src
+    for src, dst in zip(picked[:n], picked[n:]):     # dst nhận CCCD của src
         dst["SO_CCCD"] = src["SO_CCCD"]
         dst["_tags"].add("dup_so_dinh_danh")

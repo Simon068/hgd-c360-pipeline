@@ -1,21 +1,20 @@
--- View chuan hoa C360 + danh co DQ_FLAGS (De Phan 2 muc 2-4).
--- Tao / cap nhat bang user DHUB:
---   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/05_v_chuan_hoa.sql
+-- View chuẩn hóa C360 và gắn cờ DQ_FLAGS (Đề Phần 2 mục 2-4).
+-- Tạo / cập nhật bằng user DHUB:
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/05_v_chuan_hoa.sql
 --
--- Dau vao : V_C360_NHANKHAU_HOP_LE (04: moi MA_CD 1 dong hop le moi nhat), 2 bang Map, dan toc, quoc tich.
--- Dau ra  : moi MA_CD 1 dong, dung ten va thu tu cot cua C360_THONG_TIN_CA_NHAN, tru SYNC_DATE (job nap ghi).
+-- Đầu vào: view 04 (mỗi MA_CD 1 dòng hợp lệ mới nhất), 2 bảng Map, danh mục dân tộc, quốc tịch.
+-- Đầu ra: mỗi MA_CD 1 dòng, đúng tên và thứ tự cột của C360_THONG_TIN_CA_NHAN, trừ SYNC_DATE (job nạp ghi).
+-- Full Load và Near Real-time đều đọc view này, logic chuẩn hóa chỉ nằm ở một chỗ (Đề Phần 2 mục 5).
+-- Chỉ LEFT JOIN theo khóa duy nhất nên không mất dòng, không nhân đôi dòng.
+-- Không ra giá trị chuẩn thì để NULL và gắn cờ, không đẩy giá trị gốc sang cột chuẩn.
 --
--- NGUON LOGIC CHUAN HOA DUY NHAT (De Phan 2 muc 5): Full Load va Near Real-time deu doc view nay.
--- Chi LEFT JOIN theo khoa duy nhat -> khong mat dong, khong nhan doi dong.
--- Khong ra gia tri chuan -> de NULL + gan co, KHONG day gia tri goc sang cot chuan.
---
--- Ma co (ten theo De Phan 3 muc 2; 2 co cuoi De Phan 2 muc 4 yeu cau, ten dat theo cung mau *_KHONG_MAP):
---   TINH_KHONG_MAP, XA_KHONG_MAP, XA_MO_HO, TINH_LECH_XA : co o BAT KY nhom dia chi nao trong 3 nhom
+-- Mã cờ (tên theo Đề Phần 3 mục 2; 2 cờ cuối do Đề Phần 2 mục 4 yêu cầu, đặt tên theo mẫu *_KHONG_MAP):
+--   TINH_KHONG_MAP, XA_KHONG_MAP, XA_MO_HO, TINH_LECH_XA: bật khi bất kỳ nhóm nào trong 3 nhóm địa chỉ lỗi
 --   NGAY_SINH_LOI, SDT_LOI, KHONG_SO_DINH_DANH, QUOC_TICH_KHONG_MAP, DAN_TOC_KHONG_MAP
 
 CREATE OR REPLACE VIEW DHUB.V_C360_CHUAN_HOA AS
 WITH
--- Buoc 1: dua gia tri nguon ve dang tra cuu duoc
+-- Bước 1: đưa giá trị nguồn về dạng tra cứu được
 b1 AS (
     SELECT v.MA_CD, v.MA_CD_OLD, v.MA_HO_GD, v.ID, v.GIOI_TINH, v.IS_ALIVE,
            v.NGAY_SINH, v.SO_CMTND, v.DM_DAN_TOC_ID,
@@ -26,12 +25,12 @@ b1 AS (
            TO_CHAR(v.NGAY_SINH)                              AS NS,
            TRIM(REGEXP_REPLACE(v.HO_TEN, '[[:space:]]+', ' ')) AS HO_TEN,
            REGEXP_REPLACE(v.PHONE_NUMBER, '[[:space:]]', '') AS SDT,
-           -- khoa xa 5 so: bu so 0 bi mat ('4' -> '00004'). Kiem tra dang truoc vi LPAD CAT chuoi dai hon 5
+           -- khóa xã 5 số: bù số 0 bị mất ('4' -> '00004'); kiểm tra dạng trước vì LPAD cắt chuỗi dài hơn 5
            CASE WHEN REGEXP_LIKE(v.MA_XA,    '^[0-9]{1,5}$') THEN LPAD(v.MA_XA,    5, '0') END AS K_XA,
            CASE WHEN REGEXP_LIKE(v.MA_XA_LH, '^[0-9]{1,5}$') THEN LPAD(v.MA_XA_LH, 5, '0') END AS K_XA_LH,
            CASE WHEN REGEXP_LIKE(v.MA_XA_KS, '^[0-9]{1,5}$') THEN LPAD(v.MA_XA_KS, 5, '0') END AS K_XA_KS,
-           -- khoa tinh 2 so: '01TTT' / '001' / '01' / '1' -> '01'. '00' = khong xac dinh -> NULL.
-           -- Ma sai dang -> '??' (co khai bao nhung khong tra duoc, khac voi de trong)
+           -- khóa tỉnh 2 số: '01TTT' / '001' / '01' / '1' -> '01'; '00' = không xác định -> NULL,
+           -- mã sai dạng -> '??' (có khai báo nhưng không tra được, khác với để trống)
            CASE WHEN v.MA_TINH IS NULL OR v.MA_TINH IN ('00TTT', '000', '00', '0') THEN NULL
                 WHEN REGEXP_LIKE(v.MA_TINH, '^[0-9]{2}TTT$') THEN SUBSTR(v.MA_TINH, 1, 2)
                 WHEN REGEXP_LIKE(v.MA_TINH, '^0[0-9]{2}$')   THEN SUBSTR(v.MA_TINH, 2, 2)
@@ -49,10 +48,10 @@ b1 AS (
                 ELSE '??' END AS K_TINH_KS
     FROM   DHUB.V_C360_NHANKHAU_HOP_LE v
 ),
--- Buoc 2: tra Map / danh muc va tinh gia tri chuan
+-- Bước 2: tra Map / danh mục và tính giá trị chuẩn
 b2 AS (
     SELECT b.*,
-           -- ===== Dia chi: co tinh theo xa thi lay theo xa, khong thi theo tinh khai bao =====
+           -- Địa chỉ: có tỉnh theo xã thì lấy theo xã, không thì theo tỉnh khai báo
            x1.MA_XA                    AS XA_CHUAN,
            x2.MA_XA                    AS XA_LH_CHUAN,
            x3.MA_XA                    AS XA_KS_CHUAN,
@@ -60,13 +59,14 @@ b2 AS (
            NVL(x2.MA_TINH, t2.MA_TINH) AS TINH_LH_CHUAN,
            NVL(x3.MA_TINH, t3.MA_TINH) AS TINH_KS_CHUAN,
            x1.NGUON_MAP AS NM1, x2.NGUON_MAP AS NM2, x3.NGUON_MAP AS NM3,
-           -- lech: co khai bao tinh, va tinh do (SAU KHI map) khac tinh theo xa.
-           -- Tinh khai bao khong ton tai (99TTT) cung la khac.
+           -- lệch: có khai báo tỉnh và tỉnh đó (sau khi map) khác tỉnh theo xã,
+           -- tỉnh khai báo không tồn tại (99TTT) cũng tính là khác
            CASE WHEN (b.K_TINH    IS NOT NULL AND x1.MA_TINH <> NVL(t1.MA_TINH, '?'))
                   OR (b.K_TINH_LH IS NOT NULL AND x2.MA_TINH <> NVL(t2.MA_TINH, '?'))
                   OR (b.K_TINH_KS IS NOT NULL AND x3.MA_TINH <> NVL(t3.MA_TINH, '?'))
                 THEN 1 END AS LECH,
-           -- ===== Ngay sinh: tu nam 1900, khong sau hom nay (SYSDATE, gio Viet Nam) (QA #1) =====
+           -- Ngày sinh: Đề Phần 2 mục 3 chỉ nói "năm sinh ngoài khoảng hợp lý" (ví dụ sai ở Đề Phần 1 mục 1: 17500101),
+           -- giả định khoảng hợp lý là từ năm 1900 đến hôm nay (SYSDATE, giờ Việt Nam)
            CASE WHEN SUBSTR(b.NS, 1, 4) NOT BETWEEN '1900' AND TO_CHAR(SYSDATE, 'YYYY') THEN NULL
                 WHEN REGEXP_LIKE(b.NS, '^[0-9]{4}(0000)?$')                THEN SUBSTR(b.NS, 1, 4)
                 WHEN REGEXP_LIKE(b.NS, '^[0-9]{4}(0[1-9]|1[0-2])(00)?$')
@@ -75,17 +75,17 @@ b2 AS (
                      AND VALIDATE_CONVERSION(b.NS AS DATE, 'YYYYMMDD') = 1
                      AND b.NS <= TO_CHAR(SYSDATE, 'YYYYMMDD')              THEN b.NS
            END AS NS_CHUAN,
-           -- ===== So dinh danh: SO_CCCD truoc, khong du 12 so thi xet SO_CMTND =====
+           -- Số định danh: SO_CCCD trước, không đủ 12 số thì xét SO_CMTND
            CASE WHEN REGEXP_LIKE(b.CCCD,  '^[0-9]{12}$') THEN b.CCCD
                 WHEN REGEXP_LIKE(b.CMTND, '^[0-9]{12}$') THEN b.CMTND
            END AS SDD_CHUAN,
-           -- ===== So dien thoai =====
+           -- Số điện thoại
            CASE WHEN REGEXP_LIKE(b.SDT, '^0[0-9]{9,10}$')        THEN b.SDT
                 WHEN REGEXP_LIKE(b.SDT, '^840[0-9]{9,10}$')      THEN SUBSTR(b.SDT, 3)
                 WHEN REGEXP_LIKE(b.SDT, '^84[1-9][0-9]{8,9}$')   THEN '0' || SUBSTR(b.SDT, 3)
                 WHEN REGEXP_LIKE(b.SDT, '^[1-9][0-9]{8}$')       THEN '0' || b.SDT
            END AS SDT_CHUAN,
-           -- ===== Dan toc, quoc tich =====
+           -- Dân tộc, quốc tịch
            d.MA                AS DT_MA,
            d.TEN               AS DT_TEN,
            NVL(qm.MA,  qi.MA)  AS QT_MA,
@@ -97,17 +97,20 @@ b2 AS (
     LEFT   JOIN DHUB.C360_MAP_DBHC_TINH t1 ON t1.MA_TINH_GOC = b.K_TINH
     LEFT   JOIN DHUB.C360_MAP_DBHC_TINH t2 ON t2.MA_TINH_GOC = b.K_TINH_LH
     LEFT   JOIN DHUB.C360_MAP_DBHC_TINH t3 ON t3.MA_TINH_GOC = b.K_TINH_KS
-    -- dan toc: join theo ID, khong theo MA vi 1 MA co nhieu dong lich su
+    -- dân tộc: join theo ID, không theo MA vì 1 MA có thể có nhiều dòng theo thời gian hiệu lực (Đề mục 2.2)
     LEFT   JOIN DHUB.MIR_VSS_DM_DANTOC    d  ON d.ID = b.DM_DAN_TOC_ID
-    -- quoc tich: nguon luu ma 'VN' hoac ID '233'
-    LEFT   JOIN DHUB.MIR_VSS_DM_QUOC_TICH qm ON qm.MA = b.QUOC_TICH
+    -- quốc tịch: nguồn lưu mã 'VN' hoặc ID '233'. MA không có ràng buộc duy nhất (Đề mục 2.3), MA trùng
+    -- sẽ nhân đôi dòng (Full Load lỗi ORA-00001, Near Real-time lỗi ORA-30926 lặp lại, Queue kẹt)
+    -- -> chỉ map MA xuất hiện 1 lần; MA trùng không biết dòng nào đúng thì coi như không map
+    LEFT   JOIN (SELECT MA, MAX(TEN) AS TEN FROM DHUB.MIR_VSS_DM_QUOC_TICH
+                 GROUP BY MA HAVING COUNT(*) = 1)  qm ON qm.MA = b.QUOC_TICH
     LEFT   JOIN DHUB.MIR_VSS_DM_QUOC_TICH qi ON TO_CHAR(qi.ID) = b.QUOC_TICH
 )
--- Buoc 3: xuat dung cot cua bang 06 va noi co
+-- Bước 3: xuất đúng cột của bảng 06 và nối cờ
 SELECT MA_CD, MA_CD_OLD, MA_HO_GD, ID,
        HO_TEN,
-       -- khong dau: doi d gach ngang -> d (chu nay khong tach dau duoc), DECOMPOSE tach chu va dau,
-       -- TRANSLATE bo 8 dau: huyen, sac, nga, hoi, nang, mu, trang (a), moc (o, u)
+       -- không dấu: đổi đ/Đ -> d/D (chữ này không tách dấu được), DECOMPOSE tách chữ và dấu,
+       -- TRANSLATE bỏ 8 dấu: huyền, sắc, ngã, hỏi, nặng, mũ, trăng (ă), móc (ơ, ư)
        CAST(UPPER(TO_CHAR(TRANSLATE(
                 DECOMPOSE(TRANSLATE(HO_TEN, UNISTR('\0111\0110'), 'dD')),
                 'a' || UNISTR('\0300\0301\0303\0309\0323\0302\0306\031B'), 'a')))

@@ -1,15 +1,18 @@
-"""Dong bo 3 bang danh muc Nguon -> Mirror theo lich (QA #2: CDC chi doc bang chinh), chay 00:30 hang ngay.
+"""Đồng bộ 3 bảng danh mục Nguồn -> Mirror theo lịch (CDC chỉ đọc bảng chính), chạy 00:30 hằng ngày.
 
-khong chay chong c360_khoi_tao -> luong dang binh thuong -> tat job Near Real-time -> Full Load 3 bang
-danh muc -> lam moi Map -> (danh muc doi) C360_FULL_LOAD -> bat lai job Near Real-time
+không chạy chồng c360_khoi_tao -> luồng đang bình thường -> tắt job Near Real-time -> Full Load 3 bảng
+danh mục -> làm mới Map -> (danh mục đổi) C360_FULL_LOAD -> bật lại job Near Real-time -> đưa người có
+ngày sinh vừa hết là tương lai vào Queue
 
-Luong dang binh thuong = job Near Real-time bat, Sink RUNNING, trigger ghi Queue bat. DAG khoi tao hong
-giua chung (Mirror / C360 do dang) ma chua sua thi DAG nay dung ngay, khong chay de len trang thai do.
+Luồng đang bình thường = job Near Real-time bật, Sink RUNNING, trigger ghi Queue bật. DAG khởi tạo hỏng
+giữa chừng (Mirror / C360 dở dang) mà chưa sửa thì DAG này dừng ngay, không chạy đè lên trạng thái đó.
 
-Chi nap lai C360 khi Map / danh muc ma view 05 dung khac lan nap C360 truoc: nap lai khi khong doi
-van ra cung ket qua nhung doi SYNC_DATE ca bang (API 4 tra ca bang) va lam C360 rong trong luc nap.
-So sau khi lam moi Map vi hieu luc dia ban tinh theo SYSDATE: danh muc khong doi van co the
-co xa het hieu luc qua dem. Doi soat 01:00 kiem tra ket qua lan chay nay.
+Chỉ nạp lại C360 khi Map / danh mục mà view 05 dùng khác lần nạp C360 trước: nạp lại khi không đổi
+vẫn ra cùng kết quả nhưng đổi SYNC_DATE cả bảng (API 4 trả cả bảng) và làm C360 rỗng trong lúc nạp.
+So sau khi làm mới Map vì hiệu lực địa bàn tính theo SYSDATE: danh mục không đổi vẫn có thể
+có xã hết hiệu lực qua đêm. Đối soát 01:00 kiểm tra kết quả lần chạy này.
+Ngày sinh cũng so với SYSDATE nhưng chỉ vài người đổi mỗi ngày: đưa vào Queue thay vì nạp lại C360,
+chạy sau khi bật Near Real-time để bước này hỏng cũng không bỏ job tắt.
 """
 from datetime import timedelta
 
@@ -18,6 +21,7 @@ from airflow.sdk import DAG, Variable, task
 
 from _c360 import (BIEN_DAU_VAN_TAY, JOB_NRT, QUEUE_TRIGGER, SINK, bat_near_real_time, dau_van_tay_danh_muc,
                    doc, khong_chay_chong, lam_moi_map, nap_c360, nrt_dang_tat, tat_near_real_time)
+from generator import db
 from jobs import cdc_connectors as cdc
 
 DANH_MUC = "VSS_DM_DBHC,VSS_DM_DANTOC,VSS_DM_QUOC_TICH"
@@ -52,7 +56,7 @@ with DAG(
                                "Clear lai tu task tat_near_real_time")
         return f"python -m jobs.full_load --tables {DANH_MUC}"
 
-    # Chi bo qua task ngay sau (nap_c360); bat_near_real_time van chay theo trigger_rule cua no
+    # Chỉ bỏ qua task ngay sau (nap_c360); bat_near_real_time vẫn chạy theo trigger_rule của nó
     @task.short_circuit(ignore_downstream_trigger_rules=False)
     def danh_muc_doi():
         doi = dau_van_tay_danh_muc() != Variable.get(BIEN_DAU_VAN_TAY, default=None)
@@ -60,5 +64,13 @@ with DAG(
               "Danh muc khong doi -> bo qua nap lai C360")
         return doi
 
+    @task
+    def xep_lai_ngay_sinh():
+        with db.connect("dst") as conn, conn.cursor() as cur:
+            so_dong = cur.var(int)
+            cur.callproc("DHUB.C360_XEP_LAI_NGAY_SINH", [so_dong])
+        print(f"{so_dong.getvalue()} nguoi co ngay sinh vua hop le -> Queue")
+
     (khong_chay_chong("c360_khoi_tao") >> luong_binh_thuong() >> tat_near_real_time() >> full_load_danh_muc()
-     >> lam_moi_map() >> danh_muc_doi() >> nap_c360() >> bat_near_real_time.override(trigger_rule="none_failed")())
+     >> lam_moi_map() >> danh_muc_doi() >> nap_c360() >> bat_near_real_time.override(trigger_rule="none_failed")()
+     >> xep_lai_ngay_sinh())

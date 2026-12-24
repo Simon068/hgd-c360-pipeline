@@ -1,10 +1,10 @@
--- Chuan bi Oracle nguon cho CDC (De Phan 1 muc 3): bat ARCHIVELOG + supplemental logging muc DB.
--- Chay bang SYSDBA o CDB (xac thuc he dieu hanh trong container, khong can mat khau):
+-- Chuẩn bị Oracle nguồn cho CDC (Đề Phần 1 mục 3): bật ARCHIVELOG + supplemental logging mức DB.
+-- Chạy bằng SYSDBA ở CDB (xác thực hệ điều hành trong container, không cần mật khẩu):
 --   docker exec oracle mkdir -p /opt/oracle/oradata/FREE/fra
---   docker exec -i oracle sqlplus / as sysdba @/opt/sql/cdc/01_enable_archivelog.sql
--- DB se SHUTDOWN / STARTUP mot lan. Du lieu tren volume giu nguyen.
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus / as sysdba @/opt/sql/cdc/01_enable_archivelog.sql
+-- DB sẽ SHUTDOWN / STARTUP một lần; dữ liệu trên volume giữ nguyên.
 
--- Noi luu archive log (Debezium LogMiner doc lai thay doi tu day khi redo da bi ghi de)
+-- Nơi lưu archive log (LogMiner đọc lại thay đổi từ đây khi redo đã bị ghi đè)
 ALTER SYSTEM SET db_recovery_file_dest_size = 10G SCOPE=BOTH;
 ALTER SYSTEM SET db_recovery_file_dest = '/opt/oracle/oradata/FREE/fra' SCOPE=BOTH;
 
@@ -15,8 +15,8 @@ ALTER DATABASE OPEN;
 ALTER PLUGGABLE DATABASE ALL OPEN;
 ALTER PLUGGABLE DATABASE ALL SAVE STATE;
 
--- Supplemental logging toi thieu muc DB (bat buoc voi LogMiner).
--- Muc bang (ALL COLUMNS) bat rieng cho bang nguon o 04_table_supplemental_log.sql.
+-- Supplemental logging tối thiểu mức DB (bắt buộc với LogMiner).
+-- Mức bảng (ALL COLUMNS) bật riêng cho bảng nguồn ở 04_table_supplemental_log.sql.
 ALTER DATABASE ADD SUPPLEMENTAL LOG DATA;
 
 SELECT log_mode, supplemental_log_data_min FROM v$database;

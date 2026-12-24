@@ -1,25 +1,21 @@
--- Procedure lam moi 2 bang Map dia ban (De Phan 2 muc 2).
--- Tao / cap nhat procedure bang user DHUB:
---   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/03_refresh_map.sql
--- Goi lam moi:  EXEC DHUB.C360_REFRESH_MAP
+-- Procedure làm mới 2 bảng Map địa bàn (Đề Phần 2 mục 2).
+-- Tạo / cập nhật bằng user DHUB:
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/03_refresh_map.sql
+-- Gọi: EXEC DHUB.C360_REFRESH_MAP
 --
--- Doc tu view danh muc dang hieu luc (01_dm_views.sql), ghi vao 2 bang Map (02_map_tables.sql).
---
--- DELETE + INSERT trong CUNG 1 transaction, KHONG TRUNCATE (De Phan 2 muc 2):
---   TRUNCATE la DDL, tu commit ngay -> luong Near Real-time doc song song co the gap bang Map rong.
---   DELETE + INSERT roi COMMIT 1 lan: nho doc nhat quan cua Oracle, phien khac chi thay
---   ban CU (truoc COMMIT) hoac ban MOI (sau COMMIT), khong bao gio thay bang rong.
---
--- Tach MA_DBHC_SN bang REGEXP chi o day, tren vai nghin dong danh muc dang hieu luc, moi lan lam moi.
--- De Phan 2 muc 2 chi cam REGEXP luc JOIN voi bang nhan khau lon.
---
--- Ma tinh chuan 3 so: '01' -> '0' || '01' = '001' (De muc 2.4). Danh muc that luu ma tinh 2 so (QA #3).
+-- Đọc view danh mục đang hiệu lực (01), ghi vào 2 bảng Map (02).
+-- DELETE + INSERT rồi COMMIT một lần, không TRUNCATE (Đề Phần 2 mục 2): TRUNCATE là DDL, tự commit
+-- ngay, luồng Near Real-time đọc song song có thể gặp Map rỗng. Với DELETE + INSERT, phiên khác chỉ
+-- thấy bản cũ (trước COMMIT) hoặc bản mới (sau COMMIT).
+-- REGEXP tách MA_DBHC_SN chỉ chạy ở đây, trên vài nghìn dòng danh mục; Đề chỉ cấm REGEXP lúc JOIN
+-- với bảng nhân khẩu lớn.
+-- Mã tỉnh chuẩn 3 số: '01' -> '0' || '01' = '001' (Đề mục 2.4); danh mục thật lưu mã tỉnh 2 số.
 
 CREATE OR REPLACE PROCEDURE DHUB.C360_REFRESH_MAP AS
     v_so_xa NUMBER;
 BEGIN
-    -- Danh muc tren Mirror dang trong (vd dang nap lai) -> dung, giu Map cu.
-    -- Neu khong, Map thanh rong va moi dia chi bi gan co loi.
+    -- Danh mục trên Mirror đang trống (vd đang nạp lại) thì dừng, giữ Map cũ,
+    -- nếu không, Map rỗng và mọi địa chỉ bị gắn cờ lỗi.
     SELECT COUNT(*) INTO v_so_xa FROM DHUB.V_C360_DM_XA_HL;
     IF v_so_xa = 0 THEN
         RAISE_APPLICATION_ERROR(-20001, 'Danh muc xa tren Mirror dang trong, giu nguyen Map cu');
@@ -28,29 +24,28 @@ BEGIN
     DELETE FROM DHUB.C360_MAP_DBHC_TINH;
     DELETE FROM DHUB.C360_MAP_DBHC_XA;
 
-    -- ================= MAP TINH =================
-    -- Ma goc cua tinh = 2 so dau cua MA_DBHC ('33'); MA_DBHC_SN cua tinh la ma 2 so.
+    -- Map tỉnh: mã gốc = 2 số đầu của MA_DBHC ('33'); MA_DBHC_SN của tỉnh là mã 2 số.
     INSERT INTO DHUB.C360_MAP_DBHC_TINH (MA_TINH_GOC, MA_TINH, NGUON_MAP)
     WITH tinh AS (
         SELECT MA_DBHC, MA_DBHC_SN FROM DHUB.V_C360_DM_TINH_HL
     ),
-    -- so thu tu 1..50 de tach chuoi: phan tu thu n cua MA_DBHC_SN
+    -- số thứ tự 1..50 để lấy phần tử thứ n của MA_DBHC_SN
     so AS (
         SELECT LEVEL AS n FROM dual CONNECT BY LEVEL <= 50
     ),
     ung_vien AS (
-        -- a) ma tinh hien hanh -> chinh no
+        -- a) mã tỉnh hiện hành -> chính nó
         SELECT SUBSTR(t.MA_DBHC, 1, 2) AS MA_GOC, t.MA_DBHC AS TINH_MOI
         FROM   tinh t
         UNION
-        -- b) tung ma cu trong MA_DBHC_SN -> tinh dang chua no
+        -- b) từng mã cũ trong MA_DBHC_SN -> tỉnh đang chứa nó
         SELECT TRIM(REGEXP_SUBSTR(t.MA_DBHC_SN, '[^;]+', 1, s.n)), t.MA_DBHC
         FROM   tinh t
         JOIN   so s ON s.n <= REGEXP_COUNT(t.MA_DBHC_SN, '[^;]+')
     ),
     tong_hop AS (
         SELECT MA_GOC,
-               -- ma goc co phai la 1 tinh dang hieu luc khong
+               -- mã gốc có phải là 1 tỉnh đang hiệu lực không
                MAX(CASE WHEN MA_GOC = SUBSTR(TINH_MOI, 1, 2) THEN 1 ELSE 0 END) AS LA_HIEN_HANH,
                COUNT(DISTINCT TINH_MOI) AS SO_TINH_MOI,
                MIN(TINH_MOI)            AS TINH_MOI
@@ -71,7 +66,7 @@ BEGIN
            END
     FROM   tong_hop;
 
-    -- ================= MAP XA =================
+    -- Map xã
     INSERT INTO DHUB.C360_MAP_DBHC_XA (MA_XA_GOC, MA_XA, MA_TINH, NGUON_MAP)
     WITH xa AS (
         SELECT MA_DBHC, MA_CHA, MA_DBHC_SN FROM DHUB.V_C360_DM_XA_HL
@@ -80,19 +75,19 @@ BEGIN
         SELECT LEVEL AS n FROM dual CONNECT BY LEVEL <= 50
     ),
     ung_vien AS (
-        -- a) ma xa hien hanh -> chinh no
+        -- a) mã xã hiện hành -> chính nó
         SELECT x.MA_DBHC AS MA_GOC, x.MA_DBHC AS XA_MOI, x.MA_CHA AS TINH_MOI
         FROM   xa x
         UNION
-        -- b) tung ma xa cu trong MA_DBHC_SN -> xa dang chua no (va tinh cua xa do)
+        -- b) từng mã xã cũ trong MA_DBHC_SN -> xã đang chứa nó (và tỉnh của xã đó)
         SELECT TRIM(REGEXP_SUBSTR(x.MA_DBHC_SN, '[^;]+', 1, s.n)), x.MA_DBHC, x.MA_CHA
         FROM   xa x
         JOIN   so s ON s.n <= REGEXP_COUNT(x.MA_DBHC_SN, '[^;]+')
     ),
-    -- Moi ma goc 1 dong, kem cac so lieu de quyet dinh NGUON_MAP:
-    --   LA_HIEN_HANH   = 1 neu ma goc chinh la 1 xa dang hieu luc
-    --   TINH_HIEN_HANH = tinh ('01', MA_CHA) cua chinh xa do, neu LA_HIEN_HANH = 1
-    --   XA_MOI / TINH_MOI = 1 xa / 1 tinh dai dien (dung khi chi co dung 1)
+    -- Mỗi mã gốc 1 dòng:
+    --   LA_HIEN_HANH   = 1 nếu mã gốc chính là 1 xã đang hiệu lực
+    --   TINH_HIEN_HANH = tỉnh (MA_CHA) của chính xã đó, nếu LA_HIEN_HANH = 1
+    --   XA_MOI / TINH_MOI = 1 xã / 1 tỉnh đại diện (chỉ dùng khi có đúng 1)
     tong_hop AS (
         SELECT MA_GOC,
                MAX(CASE WHEN MA_GOC = XA_MOI THEN 1 ELSE 0 END)   AS LA_HIEN_HANH,
@@ -106,21 +101,20 @@ BEGIN
         GROUP  BY MA_GOC
     )
     SELECT MA_GOC,
-           -- MA_XA: hien hanh -> chinh no; chi thuoc 1 xa moi -> xa do; MO_HO -> khong tu doan
+           -- MA_XA: hiện hành -> chính nó; chỉ thuộc 1 xã mới -> xã đó; MO_HO -> không tự đoán
            CASE
                WHEN LA_HIEN_HANH = 1 THEN MA_GOC
                WHEN SO_XA_MOI = 1    THEN XA_MOI
                ELSE NULL
            END,
-           -- MA_TINH: hien hanh lay tinh cua CHINH xa do (khong lay TINH_MOI: ma hien hanh co the
-           -- nam them trong SN cua xa khac); con lai chi giu khi tat ca xa moi cung 1 tinh
-           -- (SAP_NHAP luon thoa; MO_HO cung tinh thoa; MO_HO khac tinh -> NULL)
+           -- MA_TINH: hiện hành lấy tỉnh của chính xã đó (mã hiện hành có thể nằm thêm trong SN của
+           -- xã khác); còn lại chỉ giữ khi mọi xã mới cùng 1 tỉnh (MO_HO khác tỉnh -> NULL)
            CASE
                WHEN LA_HIEN_HANH = 1 THEN '0' || SUBSTR(TINH_HIEN_HANH, 1, 2)
                WHEN SO_TINH_MOI = 1  THEN '0' || SUBSTR(TINH_MOI, 1, 2)
                ELSE NULL
            END,
-           -- NGUON_MAP: thu tu WHEN = thu tu uu tien cua De
+           -- NGUON_MAP: thứ tự WHEN = thứ tự ưu tiên của Đề
            CASE
                WHEN LA_HIEN_HANH = 1 THEN 'HIEN_HANH'
                WHEN SO_XA_MOI = 1    THEN 'SAP_NHAP'

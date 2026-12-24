@@ -1,25 +1,20 @@
--- View loc nghiep vu + khu trung theo MA_CD tren Mirror (De Phan 2 muc 1).
--- Tao / cap nhat bang user DHUB:
---   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/04_v_nhankhau_hop_le.sql
+-- View lọc nghiệp vụ + khử trùng theo MA_CD trên Mirror (Đề Phần 2 mục 1).
+-- Tạo / cập nhật bằng user DHUB:
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/04_v_nhankhau_hop_le.sql
 --
--- Dau vao : DHUB.MIR_VSS_HO_GD_NHANKHAU (nhieu dong / MA_CD: 1 nguoi o nhieu ho)
--- Dau ra  : moi MA_CD con dong hop le -> DUNG 1 dong (dong moi nhat), giu nguyen 111 cot nhu Mirror.
---           MA_CD khong con dong hop le nao -> khong xuat hien (Near Real-time dung dieu nay de DELETE khoi C360).
+-- Đầu vào: MIR_VSS_HO_GD_NHANKHAU (1 người ở nhiều hộ -> nhiều dòng cùng MA_CD).
+-- Đầu ra: mỗi MA_CD còn dòng hợp lệ -> đúng 1 dòng (mới nhất), giữ nguyên 111 cột như Mirror.
+--   MA_CD không còn dòng hợp lệ nào thì không xuất hiện; Near Real-time dựa vào đó để DELETE khỏi C360.
 --
--- Buoc 1 - Loc nghiep vu (bieu thuc dung nguyen van De Phan 2 muc 1):
---   loai NVL(TYPEID, 'ZZ') IN ('GT','GM','GG','GK')   -> bien dong giam / dong ma
---   loai NVL(TRANG_THAI_DUYET, 0) IN (1,3,4)          -> cho duyet / tu choi / huy
---   NVL bat buoc: TYPEID / TRANG_THAI_DUYET NULL o rat nhieu dong. Khong NVL thi NULL NOT IN (...)
---   ra UNKNOWN va dong do bi loai nham.
--- Buoc 2 - Khu trung (De Phan 2 muc 1): trong cac dong hop le cung MA_CD, chon 1 dong theo
---   MODIFY_DATE giam dan -> CREATED_DATE giam dan -> ID giam dan.
---   NULLS LAST: Oracle mac dinh dat NULL LEN DAU khi DESC -> dong thieu ngay se "thang" neu khong ghi.
---   ROW_NUMBER (khong dung GROUP BY + MAX): MAX lay gia tri lon nhat TUNG COT rieng le, khong lay
---   duoc NGUYEN 1 dong.
+-- Bước 1, lọc nghiệp vụ (biểu thức theo nguyên văn Đề Phần 2 mục 1): loại TYPEID GT/GM/GG/GK
+--   (biến động giảm / đóng mã) và TRANG_THAI_DUYET 1/3/4 (chờ duyệt / từ chối / hủy).
+--   Cần NVL vì 2 cột này NULL ở nhiều dòng; NULL NOT IN (...) ra UNKNOWN và dòng bị loại nhầm.
+-- Bước 2, khử trùng: chọn 1 dòng theo MODIFY_DATE giảm dần -> CREATED_DATE giảm dần -> ID giảm dần.
+--   NULLS LAST vì khi DESC Oracle mặc định đặt NULL lên đầu. Dùng ROW_NUMBER, không dùng GROUP BY + MAX
+--   (MAX lấy giá trị lớn nhất của từng cột riêng lẻ, không lấy nguyên 1 dòng).
 --
--- PARTITION BY MA_CD: loc theo MA_CD viet san (MA_CD = :x, MA_CD IN (danh sach)) thi Oracle day dieu kien
--- vao trong view -> di index, chi tinh cac MA_CD do. NHUNG "MA_CD IN (SELECT ... FROM Queue)" thi KHONG day
--- duoc -> quet ca bang Mirror. Procedure 10 phai tranh cach viet nay.
+-- Lọc MA_CD = :x hoặc MA_CD IN (danh sách) thì Oracle đẩy điều kiện vào view và đi index,
+-- "MA_CD IN (SELECT ... FROM Queue)" thì không đẩy được, quét cả bảng Mirror. Procedure 10 tránh cách viết này.
 
 CREATE OR REPLACE VIEW DHUB.V_C360_NHANKHAU_HOP_LE AS
 SELECT MA_CD, MA_CN, MA_HO_GD, HO_TEN, HO_TEN_KHAC, GIOI_TINH, NGAY_SINH, NOI_SINH, NGAY_KS,
@@ -46,11 +41,11 @@ FROM (
                         m.ID           DESC NULLS LAST
            ) AS RN
     FROM   DHUB.MIR_VSS_HO_GD_NHANKHAU m
-    -- buoc 1: loc nghiep vu
+    -- bước 1: lọc nghiệp vụ
     WHERE  NVL(m.TYPEID, 'ZZ') NOT IN ('GT', 'GM', 'GG', 'GK')
       AND  NVL(m.TRANG_THAI_DUYET, 0) NOT IN (1, 3, 4)
 )
--- buoc 2: chi giu dong moi nhat cua moi MA_CD
+-- bước 2: chỉ giữ dòng mới nhất của mỗi MA_CD
 WHERE RN = 1;
 
 EXIT;

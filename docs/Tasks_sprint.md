@@ -32,7 +32,7 @@
   - Xong (23/12): 4 index trên C360, 4 API + X-API-Key (lưu SHA-256, phân quyền theo scope) + Audit Log ghi bất đồng bộ; kế hoạch thực thi của cả 4 API đều đi index; đối chiếu manifest Script 2 qua API đạt 65/65
 
 ## Tuần 4 – Airflow, kiểm thử toàn trình, nghiệm thu
-- [ ] Đưa các job lên Airflow DAG (lịch chạy, tham số, retry)
+- [x] Đưa các job lên Airflow DAG (lịch chạy, tham số, retry)
 - [ ] Kiểm thử toàn trình: seed → Full Load → CDC & Near Real-time → biến động → kiểm tra Mirror, C360, BI, API
 - [ ] Đối soát trước và sau khi đẩy biến động
 - [ ] Hoàn thiện tài liệu, báo cáo kết quả test, nghiệm thu

@@ -1,6 +1,6 @@
--- Kiem tra cau truc 4 bang nguon sau khi chay 01_vss_tables.sql (so bang, so cot, partition, khoa).
--- Chay bang user VSS:
---   docker exec -it oracle sqlplus vss/<SRC_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/source/verify_source.sql
+-- Kiểm tra cấu trúc 4 bảng nguồn sau khi chạy 01_vss_tables.sql (số bảng, số cột, partition, khóa).
+-- Chạy bằng user VSS:
+--   docker exec -it -e NLS_LANG=.AL32UTF8 oracle sqlplus vss/<SRC_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/source/verify_source.sql
 
 SET PAGESIZE 100
 SET LINESIZE 150

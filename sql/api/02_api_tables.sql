@@ -1,20 +1,20 @@
--- Bang API key va nhat ky tra cuu (De Phan 3 muc 3, Bao mat & Audit Log).
--- Chay 1 lan bang user DHUB, sau 00_api_user.sql (tham so 1 = API_USER trong docker/.env):
---   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/api/02_api_tables.sql <API_USER>
--- Dang ky key: python -m api.dang_ky_key (key goc nam trong docker/.env, DB chi luu ma bam).
+-- Bảng API key và nhật ký tra cứu (Đề Phần 3 mục 3, Bảo mật & Audit Log).
+-- Chạy 1 lần bằng user DHUB, sau 00_api_user.sql (tham số 1 = API_USER trong docker/.env):
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/api/02_api_tables.sql <API_USER>
+-- Đăng ký key: python -m api.dang_ky_key (key gốc nằm trong docker/.env, DB chỉ lưu mã băm).
 SET VERIFY OFF
 
--- Moi dong 1 key. Scope = ten API duoc phep goi: tra_cuu (API 1), tra_cuu_lo (API 2),
+-- Mỗi dòng 1 key. Scope = tên API được phép gọi: tra_cuu (API 1), tra_cuu_lo (API 2),
 -- tim_kiem (API 3), thay_doi (API 4).
 CREATE TABLE DHUB.API_KEY (
     ID            NUMBER GENERATED ALWAYS AS IDENTITY,
-    -- ten he thong dung key, vd 'demo'
+    -- tên hệ thống dùng key, vd 'demo'
     TEN           VARCHAR2(100 BYTE)  NOT NULL,
-    -- SHA-256 cua key, 64 ky tu hex thuong. DB khong luu key goc.
+    -- SHA-256 của key, 64 ký tự hex thường; DB không lưu key gốc
     KEY_HASH      CHAR(64 BYTE)       NOT NULL,
-    -- cac scope cach nhau dau phay, vd 'tra_cuu,tim_kiem'
+    -- các scope cách nhau dấu phẩy, vd 'tra_cuu,tim_kiem'
     SCOPES        VARCHAR2(200 BYTE)  NOT NULL,
-    -- 1 = dang dung, 0 = da thu hoi
+    -- 1 = đang dùng, 0 = đã thu hồi
     TRANG_THAI    NUMBER(1)           DEFAULT 1 NOT NULL,
     NGAY_TAO      DATE                DEFAULT SYSDATE NOT NULL,
     CONSTRAINT PK_API_KEY PRIMARY KEY (ID),
@@ -24,19 +24,19 @@ CREATE TABLE DHUB.API_KEY (
 );
 
 
--- Moi lan goi API 1 dong; API 2 (tra cuu lo) moi ma 1 dong, de tra duoc "ai da tra cuu ai".
--- API ghi bat dong bo theo lo (api/audit.py), khong ghi trong luc tra loi.
+-- Mỗi lần gọi API 1 dòng; API 2 (tra cứu lô) mỗi mã 1 dòng, để tra được "ai đã tra cứu ai".
+-- API ghi bất đồng bộ theo lô (api/audit.py), không ghi trong lúc trả lời.
 CREATE TABLE DHUB.API_AUDIT_LOG (
     ID            NUMBER GENERATED ALWAYS AS IDENTITY,
-    -- luc nhan yeu cau (gio Viet Nam), khong phai luc ghi xuong DB
+    -- lúc nhận yêu cầu (giờ Việt Nam), không phải lúc ghi xuống DB
     THOI_GIAN     TIMESTAMP           NOT NULL,
-    -- ten key; NULL khi thieu key hoac key sai
+    -- tên key; NULL khi thiếu key hoặc key sai
     KEY_TEN       VARCHAR2(100 BYTE),
     -- tra_cuu / tra_cuu_lo / tim_kiem / thay_doi
     API           VARCHAR2(20 BYTE)   NOT NULL,
-    -- ma tra cuu, tham so tim kiem hoac con tro
+    -- mã tra cứu, tham số tìm kiếm hoặc con trỏ
     THAM_SO       VARCHAR2(1000 CHAR),
-    -- ma HTTP tra ve; voi tra_cuu_lo la ket qua cua tung ma (200 / 404 / 409)
+    -- mã HTTP trả về; với tra_cuu_lo là kết quả của từng mã (200 / 404 / 409)
     MA_HTTP       NUMBER(3)           NOT NULL,
     SO_KET_QUA    NUMBER,
     THOI_GIAN_MS  NUMBER,
