@@ -1,9 +1,9 @@
-"""Pool ket noi Oracle (python-oracledb thin mode, khong can Oracle Client).
+"""Pool kết nối Oracle (python-oracledb thin mode, không cần Oracle Client).
 
-Dung API dong bo (khong dung ban async): ban async cua driver loi tren vong lap su kien
-cua Windows (TypeError: Expected bytes, got bytearray). FastAPI chay ham `def`
-trong nhom luong rieng nen van phuc vu nhieu yeu cau cung luc; pool gioi han so ket noi
-Oracle, yeu cau thu POOL_MAX + 1 cho den khi co ket noi ranh.
+Dùng API đồng bộ (không dùng bản async): bản async của driver lỗi trên vòng lặp sự kiện
+của Windows (TypeError: Expected bytes, got bytearray). FastAPI chạy hàm `def`
+trong nhóm luồng riêng nên vẫn phục vụ nhiều yêu cầu cùng lúc; pool giới hạn số kết nối
+Oracle, yêu cầu thứ POOL_MAX + 1 chờ đến khi có kết nối rảnh.
 """
 import oracledb
 
@@ -24,7 +24,7 @@ def dong():
 
 
 def doc(sql, params):
-    """Chay SELECT, tra ve list dict {TEN_COT: gia_tri}."""
+    """Chạy SELECT, trả về list dict {TEN_COT: gia_tri}."""
     with _pool.acquire() as conn, conn.cursor() as cur:
         cur.execute(sql, params)
         cols = [d[0] for d in cur.description]
@@ -32,7 +32,7 @@ def doc(sql, params):
 
 
 def ghi_lo(sql, rows):
-    """INSERT nhieu dong trong 1 lan goi (executemany), COMMIT 1 lan."""
+    """INSERT nhiều dòng trong 1 lần gọi (executemany), COMMIT 1 lần."""
     with _pool.acquire() as conn:
         with conn.cursor() as cur:
             cur.executemany(sql, rows)

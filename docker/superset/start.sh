@@ -1,26 +1,25 @@
 #!/bin/bash
-# Khoi dong Superset: tao / nang cap metadata, tao admin, khai bao ket noi Oracle, roi chay web server.
-# Chay lai nhieu lan van an toan: cac buoc deu tao-neu-chua-co hoac cap-nhat.
+# Khởi động Superset: tạo / nâng cấp metadata, tạo admin, khai báo kết nối Oracle, rồi chạy web server.
+# Chạy lại nhiều lần vẫn an toàn: các bước đều tạo-nếu-chưa-có hoặc cập-nhật.
 set -e
 
 superset db upgrade
 
-# Admin da ton tai thi lenh bao loi va thoat; bo qua de lan khoi dong sau khong dung lai.
+# Admin đã tồn tại thì lệnh báo lỗi và thoát; bỏ qua để lần khởi động sau không dừng lại.
 superset fab create-admin \
     --username "$SUPERSET_ADMIN_USER" --password "$SUPERSET_ADMIN_PASSWORD" \
     --firstname Admin --lastname BI --email admin@localhost || true
 
 superset init
 
-# Nap dashboard da export (docker/superset/dashboard/)
-# CHI 1 LAN tren moi volume (danh dau bang file .dashboard_imported): khoi dong lai khong ghi de
-# nhung chinh sua tren giao dien.
-# File export trong repo bi Superset che mat khau (XXXXXXXXXX), ma lenh import doi mat khau that
-# cho ket noi DB moi -> dong goi 1 ban tam trong container, thay dong sqlalchemy_uri bang URI tu
-# bien moi truong, import xong xoa ngay. Repo khong chua mat khau.
+# Nạp dashboard đã export (docker/superset/dashboard/), chỉ 1 lần trên mỗi volume (đánh dấu bằng
+# file .dashboard_imported): khởi động lại không ghi đè những chỉnh sửa trên giao diện.
+# File export trong repo bị Superset che mật khẩu (XXXXXXXXXX), mà lệnh import đòi mật khẩu thật
+# cho kết nối DB mới -> đóng gói 1 bản tạm trong container, thay dòng sqlalchemy_uri bằng URI từ
+# biến môi trường, import xong xóa ngay. Repo không chứa mật khẩu.
 DAU=/app/superset_home/.dashboard_imported
 if [ ! -f "$DAU" ]; then
-    # import loi thi set -e dung script; trap van xoa ban tam co mat khau
+    # import lỗi thì set -e dừng script; trap vẫn xóa bản tạm có mật khẩu
     trap 'rm -f /tmp/dashboard.zip' EXIT
     python - <<'PY'
 import json, os, pathlib, re, zipfile
@@ -33,9 +32,9 @@ with zipfile.ZipFile("/tmp/dashboard.zip", "w") as z:
             continue
         text = p.read_text(encoding="utf-8")
         if p.parent.name == "databases":
-            # json.dumps -> chuoi YAML trong ngoac kep, chi an toan voi ky tu dac biet cua YAML.
-            # URI khong ma hoa URL (giong dong set-database-uri ben duoi): BI_PASSWORD khong duoc
-            # chua ky tu dac biet cua URL (@ : / % # ?), neu co thi ket noi sai va Superset khong len
+            # json.dumps -> chuỗi YAML trong ngoặc kép, chỉ an toàn với ký tự đặc biệt của YAML.
+            # URI không mã hóa URL (giống dòng set-database-uri bên dưới): BI_PASSWORD không được
+            # chứa ký tự đặc biệt của URL (@ : / % # ?), nếu có thì kết nối sai và Superset không lên
             text = re.sub(r"(?m)^sqlalchemy_uri: .*$", lambda m: "sqlalchemy_uri: " + json.dumps(uri), text)
         z.writestr("dashboard_export/" + p.relative_to(src).as_posix(), text)
 PY
@@ -44,8 +43,8 @@ PY
     touch "$DAU"
 fi
 
-# Ket noi Oracle bang user chi doc BI_USER (chi SELECT duoc 5 view V_BI_*).
-# "oracle" = ten container trong Docker network; dialect cx_Oracle tro sang python-oracledb (superset_config.py).
+# Kết nối Oracle bằng user chỉ đọc BI_USER (chỉ SELECT được 5 view V_BI_*).
+# "oracle" = tên container trong Docker network; dialect cx_Oracle trỏ sang python-oracledb (superset_config.py).
 superset set-database-uri -d HGD_C360 \
     -u "oracle://${BI_USER}:${BI_PASSWORD}@oracle:1521/?service_name=${ORACLE_PDB}"
 

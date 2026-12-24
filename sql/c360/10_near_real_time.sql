@@ -1,20 +1,18 @@
--- Near Real-time C360: moi phut lay cac MA_CD trong Queue, tinh lai qua view 05 (De Phan 2 muc 5).
--- Tao / cap nhat bang user DHUB:
---   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/10_near_real_time.sql
--- Chay tay:  EXEC DHUB.C360_NEAR_REAL_TIME
--- Tam dung job:  EXEC DBMS_SCHEDULER.DISABLE('DHUB.JOB_C360_NEAR_REAL_TIME')
+-- Near Real-time C360: mỗi phút lấy các MA_CD trong Queue, tính lại qua view 05 (Đề Phần 2 mục 5).
+-- Tạo / cập nhật bằng user DHUB (chạy lại file sẽ tạo lại job):
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/10_near_real_time.sql
+-- Chạy tay: EXEC DHUB.C360_NEAR_REAL_TIME
+-- Tạm dừng job: EXEC DBMS_SCHEDULER.DISABLE('DHUB.JOB_C360_NEAR_REAL_TIME')
 --
--- Moi LO (toi da p_co_lo dong Queue) la 1 transaction:
---   khoa Sync Control -> lay + xoa dong Queue -> MERGE nguoi con hop le -> DELETE nguoi khong con -> COMMIT
--- Loi thi ROLLBACK: dong Queue hien lai, phut sau xu ly lai -> khong mat thay doi.
+-- Mỗi lô (tối đa p_co_lo dòng Queue) là 1 transaction:
+--   khóa Sync Control -> lấy + xóa dòng Queue -> MERGE người còn hợp lệ -> DELETE người không còn -> COMMIT
+-- Lỗi thì ROLLBACK: dòng Queue hiện lại, phút sau xử lý lại, không mất thay đổi.
 --
--- v_cut: moc ID lon nhat luc bat dau, de 1 lan chay co diem dung (dong den sau de phut sau).
--- ID nho co the COMMIT SAU ID lon, nen KHONG duoc xu ly roi moi "DELETE WHERE ID <= v_cut": dong
--- ID nho vua COMMIT o giua se bi xoa ma chua xu ly. O day DELETE ... RETURNING lay va xoa bang
--- CUNG 1 lenh: chi dong nhin thay moi bi xoa, va dong bi xoa chac chan duoc xu ly.
--- Dong chua COMMIT thi lenh nay khong thay, khong dung toi -> nam lai cho lan chay sau.
---
--- Doc Mirror SAU khi lay Queue nen luon thay thay doi da sinh ra dong Queue do.
+-- v_cut: mốc ID lớn nhất lúc bắt đầu, để một lần chạy có điểm dừng (dòng đến sau để phút sau).
+-- ID nhỏ có thể COMMIT sau ID lớn, nên không được xử lý xong rồi "DELETE WHERE ID <= v_cut": dòng
+-- ID nhỏ vừa COMMIT ở giữa sẽ bị xóa mà chưa xử lý. DELETE ... RETURNING lấy và xóa trong cùng 1 lệnh:
+-- chỉ dòng nhìn thấy mới bị xóa, và dòng bị xóa chắc chắn được xử lý; dòng chưa COMMIT nằm lại cho lần sau.
+-- Đọc Mirror sau khi lấy Queue nên luôn thấy thay đổi đã sinh ra dòng Queue đó.
 
 CREATE OR REPLACE PROCEDURE DHUB.C360_NEAR_REAL_TIME (p_co_lo IN NUMBER DEFAULT 5000) AS
     v_cut       NUMBER;
@@ -31,7 +29,7 @@ BEGIN
     WHILE v_cut IS NOT NULL LOOP
         v_bat_dau := SYSTIMESTAMP;
 
-        -- giu khoa den COMMIT: Full Load muon chay phai cho lo nay xong
+        -- giữ khóa đến COMMIT: Full Load muốn chạy phải chờ lô này xong
         SELECT TAM_DUNG INTO v_tam_dung FROM DHUB.C360_SYNC_CONTROL WHERE ID = 1 FOR UPDATE;
         IF v_tam_dung = 1 THEN
             COMMIT;
@@ -51,8 +49,8 @@ BEGIN
         SELECT DISTINCT COLUMN_VALUE FROM TABLE(v_ma_cd);
         v_so_khoa := SQL%ROWCOUNT;
 
-        -- CROSS APPLY: hoi view theo TUNG MA_CD -> di index cua Mirror.
-        -- Viet "WHERE MA_CD IN (SELECT ... )" thi Oracle quet ca bang Mirror.
+        -- CROSS APPLY: hỏi view theo từng MA_CD nên đi index của Mirror,
+        -- viết "WHERE MA_CD IN (SELECT ...)" thì Oracle quét cả bảng Mirror.
         MERGE INTO DHUB.C360_THONG_TIN_CA_NHAN c
         USING (
             SELECT v.*
@@ -94,8 +92,8 @@ BEGIN
             s.DQ_FLAGS, SYSDATE);
         v_so_merge := SQL%ROWCOUNT;
 
-        -- MA_CD trong lo khong con dong hop le nao (bi xoa, doi ma, bi loai) -> xoa khoi C360.
-        -- Hoi lai view 04, khong chep lai dieu kien loc.
+        -- MA_CD trong lô không còn dòng hợp lệ nào (bị xóa, đổi mã, bị loại) -> xóa khỏi C360.
+        -- Hỏi lại view 04, không chép lại điều kiện lọc.
         DELETE FROM DHUB.C360_THONG_TIN_CA_NHAN c
         WHERE  c.MA_CD IN (
             SELECT b.MA_CD FROM DHUB.C360_QUEUE_BATCH b
@@ -123,12 +121,31 @@ END C360_NEAR_REAL_TIME;
 SHOW ERRORS PROCEDURE DHUB.C360_NEAR_REAL_TIME
 
 
--- Job chay moi phut. Lan truoc chua xong thi Oracle khong mo them lan nua.
+-- View 05 so ngày sinh với SYSDATE: ngày sinh ở tương lai -> NULL + cờ NGAY_SINH_LOI; qua ngày đó thì
+-- hợp lệ, nhưng dòng đã nạp vào C360 không tự tính lại. DAG c360_danh_muc gọi mỗi ngày sau 0h: đưa
+-- các MA_CD mà C360 đang để NULL còn view 05 đã ra ngày sinh vào Queue để Near Real-time tính lại.
+CREATE OR REPLACE PROCEDURE DHUB.C360_XEP_LAI_NGAY_SINH (p_so_dong OUT NUMBER) AS
+BEGIN
+    INSERT INTO DHUB.C360_QUEUE (MA_CD)
+    SELECT c.MA_CD
+    FROM   DHUB.C360_THONG_TIN_CA_NHAN c
+    CROSS  APPLY (SELECT x.NGAY_SINH FROM DHUB.V_C360_CHUAN_HOA x WHERE x.MA_CD = c.MA_CD) v
+    WHERE  c.NGAY_SINH IS NULL
+    AND    v.NGAY_SINH IS NOT NULL;
+    p_so_dong := SQL%ROWCOUNT;
+    COMMIT;
+END C360_XEP_LAI_NGAY_SINH;
+/
+
+SHOW ERRORS PROCEDURE DHUB.C360_XEP_LAI_NGAY_SINH
+
+
+-- Job chạy mỗi phút; lần trước chưa xong thì Oracle không mở thêm lần nữa.
 BEGIN
     BEGIN
         DBMS_SCHEDULER.DROP_JOB('DHUB.JOB_C360_NEAR_REAL_TIME', force => TRUE);
     EXCEPTION
-        -- ORA-27475: job chua ton tai (lan chay dau)
+        -- ORA-27475: job chưa tồn tại (lần chạy đầu)
         WHEN OTHERS THEN
             IF SQLCODE <> -27475 THEN RAISE; END IF;
     END;
@@ -136,7 +153,7 @@ BEGIN
         job_name        => 'DHUB.JOB_C360_NEAR_REAL_TIME',
         job_type        => 'STORED_PROCEDURE',
         job_action      => 'DHUB.C360_NEAR_REAL_TIME',
-        -- bo lap lich co mui gio rieng (mac dinh gio My), khong theo TZ cua container -> ghi ro gio VN
+        -- bộ lập lịch có múi giờ riêng (mặc định giờ Mỹ), không theo TZ của container -> ghi rõ giờ VN
         start_date      => SYSTIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh',
         repeat_interval => 'FREQ=MINUTELY;INTERVAL=1',
         enabled         => TRUE);

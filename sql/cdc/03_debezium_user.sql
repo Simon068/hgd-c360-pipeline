@@ -1,13 +1,13 @@
--- User cho Debezium Oracle connector (LogMiner), De Phan 1 muc 3.
--- CDB nen dung common user (tien to C##), co quyen o ca CDB$ROOT lan FREEPDB1:
--- LogMiner chay o CDB$ROOT, con bang nguon nam trong PDB.
--- Chay bang SYSDBA o CDB, ten user + mat khau lay tu docker/.env (DBZ_USER, DBZ_PASSWORD), KHONG ghi vao file:
---   docker exec -i oracle sqlplus / as sysdba @/opt/sql/cdc/03_debezium_user.sql <DBZ_USER> <DBZ_PASSWORD>
--- SET VERIFY OFF: sqlplus khong in lai cau lenh sau khi thay bien (tranh lo mat khau ra man hinh).
+-- User cho Debezium Oracle connector (LogMiner), Đề Phần 1 mục 3.
+-- Dùng common user (tiền tố C##), có quyền ở cả CDB$ROOT lẫn FREEPDB1: LogMiner chạy ở CDB$ROOT,
+-- còn bảng nguồn nằm trong PDB.
+-- Chạy bằng SYSDBA ở CDB, tên user + mật khẩu lấy từ docker/.env (DBZ_USER, DBZ_PASSWORD), không ghi vào file:
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus / as sysdba @/opt/sql/cdc/03_debezium_user.sql <DBZ_USER> <DBZ_PASSWORD>
+-- SET VERIFY OFF: sqlplus không in lại câu lệnh sau khi thay biến (tránh lộ mật khẩu ra màn hình).
 
 SET VERIFY OFF
 
--- Tablespace rieng cho bang tam cua LogMiner (Debezium tao bang LOG_MINING_FLUSH)
+-- Tablespace riêng cho bảng tạm của LogMiner (Debezium tạo bảng LOG_MINING_FLUSH)
 CREATE TABLESPACE logminer_tbs DATAFILE '/opt/oracle/oradata/FREE/logminer_tbs.dbf'
   SIZE 25M REUSE AUTOEXTEND ON MAXSIZE UNLIMITED;
 ALTER SESSION SET CONTAINER = FREEPDB1;

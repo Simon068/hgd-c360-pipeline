@@ -1,6 +1,6 @@
-"""Script 1 - sinh du lieu ban dau cho 4 bang nguon VSS.
+"""Script 1: sinh dữ liệu ban đầu cho 4 bảng nguồn VSS.
 
-Chay tu thu muc goc repo:
+Chạy từ thư mục gốc repo:
     python -m generator.seed --persons 50000 --seed 42
 """
 import argparse
@@ -26,23 +26,23 @@ def parse_args():
 
 
 def dbhc_types():
-    """Kieu bind danh muc dia ban: dong dau CSV co IS_LT / NGAY_HIEU_LUC rong."""
+    """Kiểu bind danh mục địa bàn: dòng đầu CSV có IS_LT / NGAY_HIEU_LUC rỗng."""
     return [oracledb.DB_TYPE_NUMBER if c in catalogs.DBHC_NUMBER_COLS
             else oracledb.DB_TYPE_TIMESTAMP if c in catalogs.DBHC_DATE_COLS
             else None for c in catalogs.DBHC_COLUMNS]
 
 
 def person_types():
-    """Kieu bind cho tung cot, tranh loi khi dong dau tien co gia tri NULL."""
+    """Kiểu bind cho từng cột, tránh lỗi khi dòng đầu tiên có giá trị NULL."""
     return [oracledb.DB_TYPE_NUMBER if c in NUMBER_COLS
             else oracledb.DB_TYPE_DATE if c in DATE_COLS
             else None for c in citizens.PERSON_COLUMNS]
 
 
 def generate(args, now):
-    """Sinh toan bo du lieu trong bo nho. Tra ve dict cac bang.
+    """Sinh toàn bộ dữ liệu trong bộ nhớ. Trả về dict các bảng.
 
-    now: SYSDATE cua DB, moc xet danh muc dang hieu luc (cung moc voi view 01).
+    now: SYSDATE của DB, mốc xét danh mục đang hiệu lực (cùng mốc với view 01).
     """
     config.check_distributions()
     rng = random.Random(args.seed)
@@ -101,4 +101,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main()

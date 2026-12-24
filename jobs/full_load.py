@@ -1,22 +1,22 @@
-"""Job Full Load: dong bo 4 bang nguon VSS -> bang Mirror DHUB (De Phan 1 muc 2).
+"""Job Full Load: đồng bộ 4 bảng nguồn VSS -> bảng Mirror DHUB (Đề Phần 1 mục 2).
 
-Chay tu thu muc goc repo (can Java 17 + jars/ojdbc11.jar):
+Chạy từ thư mục gốc repo (cần Java 17 + jars/ojdbc11.jar):
     python -m jobs.full_load
     python -m jobs.full_load --num-partitions 8 --fetchsize 10000 --batchsize 10000
-    python -m jobs.full_load --tables VSS_DM_DBHC,VSS_DM_DANTOC     # chi nap mot so bang
+    python -m jobs.full_load --tables VSS_DM_DBHC,VSS_DM_DANTOC     # chỉ nạp một số bảng
 
-Cac buoc (xem docs/Basic_and_Detail_Design.md, Buoc 3):
-  1. Lay SCN hien tai cua nguon (X); moi lan doc deu "AS OF SCN X" -> cac luong doc song song
-     cung thay 1 ban chup (De Phan 1 muc 3). Thu tu van hanh: tao Debezium Source TRUOC (doc tu SCN S),
-     chay job nay SAU (X >= S), tao Sink cuoi cung -> thay doi trong [S, X] duoc phat lai
-     bang upsert/delete theo khoa nen khong mat, khong trung (docs, Buoc 4). --min-scn S: chup tai
-     max(X, S), vi TIMESTAMP_TO_SCN chi cho SCN xap xi.
-  2. Tat trigger ghi Queue cua bang Mirror chinh (neu da tao): sau Full Load luon chay C360_FULL_LOAD (nap lai ca
-     C360) nen khong can dua tung dong vao Queue; Sink phai dang dung (docs, Buoc 4 va Buoc 5).
-  3. Xoa Unique Index cua bang Mirror chinh, TRUNCATE cac bang Mirror (chay lai khong nhan doi).
-  4. Doc JDBC song song theo MA_CD, ghi thang sang Mirror, khong .cache()/.repartition().
-  5. Tao lai Unique Index (MA_CD, MA_HO_GD) sau khi nap, bat lai trigger (ca khi loi giua chung).
-  6. Dem so dong nguon (AS OF SCN) va Mirror, lech thi thoat ma loi 1.
+Các bước (xem docs/Basic_and_Detail_Design.md, Bước 3):
+  1. Lấy SCN hiện tại của nguồn (X); mọi lần đọc đều "AS OF SCN X" nên các luồng đọc song song
+     cùng thấy 1 bản chụp (Đề Phần 1 mục 3). Thứ tự vận hành: tạo Debezium Source trước (đọc từ SCN S),
+     chạy job này sau (X >= S), tạo Sink cuối cùng -> thay đổi trong [S, X] được phát lại
+     bằng upsert/delete theo khóa nên không mất, không trùng (docs, Bước 4). --min-scn S: chụp tại
+     max(X, S), vì TIMESTAMP_TO_SCN chỉ cho SCN xấp xỉ.
+  2. Tắt trigger ghi Queue của bảng Mirror chính (nếu đã tạo): sau Full Load luôn chạy C360_FULL_LOAD
+     (nạp lại cả C360) nên không cần đưa từng dòng vào Queue; Sink phải đang dừng (docs, Bước 4 và Bước 5).
+  3. Xóa Unique Index của bảng Mirror chính, TRUNCATE các bảng Mirror (chạy lại không nhân đôi).
+  4. Đọc JDBC song song theo MA_CD, ghi thẳng sang Mirror, không .cache()/.repartition().
+  5. Tạo lại Unique Index (MA_CD, MA_HO_GD) sau khi nạp, bật lại trigger (cả khi lỗi giữa chừng).
+  6. Đếm số dòng nguồn (AS OF SCN) và Mirror, lệch thì thoát mã lỗi 1.
 """
 import argparse
 import os
@@ -31,7 +31,7 @@ from generator import db
 ROOT = Path(__file__).resolve().parents[1]
 JAR = ROOT / "jars" / "ojdbc11.jar"
 
-# (bang nguon, bang Mirror, cot chia luong doc song song hoac None neu bang nho)
+# (bảng nguồn, bảng Mirror, cột chia luồng đọc song song hoặc None nếu bảng nhỏ)
 TABLES = [
     ("VSS.VSS_DM_DBHC", "DHUB.MIR_VSS_DM_DBHC", None),
     ("VSS.VSS_DM_DANTOC", "DHUB.MIR_VSS_DM_DANTOC", None),
@@ -71,11 +71,11 @@ def current_scn(conn):
 
 
 def custom_schema(conn, table):
-    """cot NUMBER khong precision/scale.
+    """Cột NUMBER không precision/scale.
 
-    Spark mac dinh doc thanh DECIMAL(38,10): chi con 28 chu so phan nguyen, gia tri lon hon bi tran.
-    Cac cot nay o nguon la so nguyen ma hoa (ngay YYYYMMDD, co trang thai) -> doc thanh DECIMAL(38,0).
-    Lay danh sach tu tu dien du lieu, khong viet cung ten cot.
+    Spark mặc định đọc thành DECIMAL(38,10): chỉ còn 28 chữ số phần nguyên, giá trị lớn hơn bị tràn.
+    Các cột này ở nguồn là số nguyên mã hóa (ngày YYYYMMDD, cờ trạng thái) -> đọc thành DECIMAL(38,0).
+    Lấy danh sách từ từ điển dữ liệu, không viết cứng tên cột.
     """
     owner, name = table.split(".")
     with conn.cursor() as cur:
@@ -87,25 +87,25 @@ def custom_schema(conn, table):
 
 
 def ma_cd_predicates(n):
-    """chia viec doc bang chinh thanh n dieu kien WHERE tren cot chuoi MA_CD.
+    """Chia việc đọc bảng chính thành n điều kiện WHERE trên cột chuỗi MA_CD.
 
-    Spark mo 1 ket noi cho moi dieu kien, chay toi da n truy van dong thoi vao nguon.
-    Yeu cau: cac dieu kien phai roi nhau va phu kin moi dong (ke ca MA_CD bat ky ky tu nao),
-    neu khong se mat hoac trung dong.
+    Spark mở 1 kết nối cho mỗi điều kiện, chạy tối đa n truy vấn đồng thời vào nguồn.
+    Các điều kiện phải rời nhau và phủ kín mọi dòng (kể cả MA_CD có ký tự bất kỳ),
+    nếu không sẽ mất hoặc trùng dòng.
 
-    Chon ORA_HASH(MA_CD, n-1) = i, i = 0..n-1:
-      * ORA_HASH tra ve dung 1 gia tri trong 0..n-1 cho moi MA_CD -> roi nhau, phu kin
-        (MA_CD NOT NULL, De muc 2.1, nen khong can dieu kien rieng cho NULL)
-      * Bam deu tren moi ky tu -> cac luong can bang, ke ca khi moi MA_CD cung tien to '01'
-      * Khong can truy van them de tinh moc nhu cach chia theo khoang gia tri
-    Nguon khong co index tren MA_CD nen moi dieu kien la 1 lan quet toan bang:
-    n luong = n lan quet dong thoi -> giu n vua phai (--num-partitions).
+    Chọn ORA_HASH(MA_CD, n-1) = i, i = 0..n-1:
+      * ORA_HASH trả về đúng 1 giá trị trong 0..n-1 cho mỗi MA_CD -> rời nhau, phủ kín
+        (MA_CD NOT NULL, Đề mục 2.1, nên không cần điều kiện riêng cho NULL)
+      * Băm đều trên mọi ký tự -> các luồng cân bằng, kể cả khi mọi MA_CD cùng tiền tố '01'
+      * Không cần truy vấn thêm để tính mốc như cách chia theo khoảng giá trị
+    Nguồn không có index trên MA_CD nên mỗi điều kiện là 1 lần quét toàn bảng:
+    n luồng = n lần quét đồng thời -> giữ n vừa phải (--num-partitions).
     """
     return [f"ORA_HASH(MA_CD, {n - 1}) = {i}" for i in range(n)]
 
 
 def prepare_mirror(conn, targets):
-    """Xoa Unique Index bang chinh (neu co) roi TRUNCATE cac bang Mirror se nap."""
+    """Xóa Unique Index bảng chính (nếu có) rồi TRUNCATE các bảng Mirror sẽ nạp."""
     with conn.cursor() as cur:
         if any(t.endswith(MAIN_MIRROR) for t in targets):
             cur.execute("SELECT COUNT(*) FROM user_indexes WHERE index_name = :1", [MAIN_INDEX])
@@ -145,7 +145,7 @@ def load_table(spark, src_conn, source, target, split_col, scn, args):
 
 
 def count_check(src_conn, dst_conn, pairs, scn):
-    """so dong nguon (tai SCN da nap) va Mirror. Tra ve True neu khop het."""
+    """So dòng nguồn (tại SCN đã nạp) và Mirror. Trả về True nếu khớp hết."""
     ok = True
     print(f"\n{'Bang nguon':<26}{'Nguon':>10}{'Mirror':>10}  Ket qua")
     for source, target, _ in pairs:
@@ -167,11 +167,11 @@ def main():
 
     spark = (SparkSession.builder.appName("full_load_vss_mirror")
              .master(f"local[{args.num_partitions}]")
-             # Dua driver vao classpath luc khoi dong JVM (local mode). Khong dung spark.jars:
-             # tren Windows no goi Hadoop FileSystem va doi HADOOP_HOME/winutils.exe.
+             # Đưa driver vào classpath lúc khởi động JVM (local mode). Không dùng spark.jars:
+             # trên Windows nó gọi Hadoop FileSystem và đòi HADOOP_HOME/winutils.exe.
              .config("spark.driver.extraClassPath", str(JAR))
              .config("spark.driver.memory", "2g")
-             # Doc/ghi cot DATE qua cung 1 mui gio co dinh, khong phu thuoc mui gio may
+             # Đọc/ghi cột DATE qua cùng 1 múi giờ cố định, không phụ thuộc múi giờ máy
              .config("spark.sql.session.timeZone", "UTC")
              .config("spark.driver.extraJavaOptions", "-Duser.timezone=UTC")
              .getOrCreate())

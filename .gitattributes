@@ -1,2 +1,2 @@
-# Script chay trong container Linux phai giu xuong dong LF (core.autocrlf tren Windows doi sang CRLF thi bash loi).
+# Script chạy trong container Linux phải giữ xuống dòng LF (core.autocrlf trên Windows đổi sang CRLF thì bash lỗi).
 *.sh text eol=lf

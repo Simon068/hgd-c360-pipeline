@@ -1,16 +1,16 @@
-"""Dang ky / cap nhat 1 API key (De Phan 3 muc 3: DB chi luu ma bam SHA-256 cua key).
+"""Đăng ký / cập nhật 1 API key (Đề Phần 3 mục 3: DB chỉ lưu mã băm SHA-256 của key).
 
-Key goc chi nam trong docker/.env (bien --bien); script doc bien do, bam, ghi ma bam vao DHUB.API_KEY.
-Chay bang user DHUB, tu thu muc goc repo:
+Key gốc chỉ nằm trong docker/.env (biến --bien); script đọc biến đó, băm, ghi mã băm vào DHUB.API_KEY.
+Chạy bằng user DHUB, từ thư mục gốc repo:
     python -m api.dang_ky_key --ten demo    --bien API_KEY_DEMO    --scopes tra_cuu,tra_cuu_lo,tim_kiem,thay_doi
     python -m api.dang_ky_key --ten tra_cuu --bien API_KEY_TRA_CUU --scopes tra_cuu
-Thu hoi key: UPDATE DHUB.API_KEY SET TRANG_THAI = 0 WHERE TEN = '<ten>'; COMMIT;
+Thu hồi key: UPDATE DHUB.API_KEY SET TRANG_THAI = 0 WHERE TEN = '<ten>'; COMMIT;
 """
 import argparse
 import hashlib
 import os
 
-from generator import db        # nap docker/.env, ket noi user DHUB
+from generator import db        # nạp docker/.env, kết nối user DHUB
 
 SCOPES = {"tra_cuu", "tra_cuu_lo", "tim_kiem", "thay_doi"}
 

@@ -1,7 +1,7 @@
-"""Ket noi Oracle va ghi du lieu theo lo.
+"""Kết nối Oracle và ghi dữ liệu theo lô.
 
-Doc thong tin ket noi tu docker/.env (cung file voi docker compose).
-Chay thu ket noi:  python -m generator.db
+Đọc thông tin kết nối từ docker/.env (cùng file với docker compose).
+Chạy thử kết nối:  python -m generator.db
 """
 import os
 from pathlib import Path
@@ -16,7 +16,7 @@ _PREFIX = {"src": "SRC", "dst": "DST"}
 
 
 def connect(role="src"):
-    """Mo ket noi. role='src' -> user VSS, role='dst' -> user DHUB."""
+    """Mở kết nối. role='src' -> user VSS, role='dst' -> user DHUB."""
     prefix = _PREFIX[role]
     return oracledb.connect(
         user=os.environ[f"{prefix}_USER"],
@@ -26,19 +26,19 @@ def connect(role="src"):
 
 
 def truncate(conn, tables):
-    """Xoa sach du lieu cac bang (dung khi chay lai seed)."""
+    """Xóa sạch dữ liệu các bảng (dùng khi chạy lại seed)."""
     with conn.cursor() as cur:
         for table in tables:
             cur.execute(f"TRUNCATE TABLE {table}")
 
 
 def insert_rows(conn, table, columns, rows, batch=5000, types=None):
-    """Ghi danh sach tuple vao bang theo lo, commit moi lo.
+    """Ghi danh sách tuple vào bảng theo lô, commit mỗi lô.
 
-    rows: list cac tuple, thu tu gia tri dung thu tu columns.
-    types: (tuy chon) list kieu bind theo thu tu columns, vd oracledb.DB_TYPE_NUMBER,
-           None = de oracledb tu doan. Can khi dong dau tien co cot so/ngay = NULL.
-    Tra ve so dong da ghi.
+    rows: list các tuple, thứ tự giá trị đúng thứ tự columns.
+    types: (tùy chọn) list kiểu bind theo thứ tự columns, vd oracledb.DB_TYPE_NUMBER,
+           None = để oracledb tự đoán. Cần khi dòng đầu tiên có cột số/ngày = NULL.
+    Trả về số dòng đã ghi.
     """
     col_list = ", ".join(columns)
     binds = ", ".join(f":{i + 1}" for i in range(len(columns)))

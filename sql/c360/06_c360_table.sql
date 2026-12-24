@@ -1,70 +1,64 @@
--- Bang dich chuan hoa C360: MOI CONG DAN (MA_CD) DUNG 1 DONG (De Phan 2).
--- Chay 1 lan bang user DHUB:
---   docker exec -i oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/06_c360_table.sql
+-- Bảng đích chuẩn hóa C360: mỗi công dân (MA_CD) đúng 1 dòng (Đề Phần 2).
+-- Chạy 1 lần bằng user DHUB:
+--   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/c360/06_c360_table.sql
 --
--- Du lieu do view chuan hoa (05) sinh ra; Full Load va Near Real-time cung ghi vao bang nay.
--- Chon cot theo nhung gi De yeu cau o Phan 2 (chuan hoa) va Phan 3 (doi soat, BI, API dung lai):
---   * Phan 2: ho ten + khong dau, ngay sinh (+ goc), so dinh danh 12 so, SDT, dan toc, quoc tich,
---             3 nhom dia chi (+ *_GOC), DQ_FLAGS
---   * Phan 3: GIOI_TINH, IS_ALIVE (BI), ma cu de tra cuu (API),
---             SYNC_DATE + ID lam con tro phan trang (API)
--- Index phuc vu API: sql/api/01_c360_indexes.sql; o day chi co PK.
+-- Dữ liệu do view 05 sinh ra; Full Load và Near Real-time cùng ghi vào bảng này.
+-- Cột chọn theo yêu cầu của Đề:
+--   Phần 2: họ tên + không dấu, ngày sinh (+ gốc), số định danh 12 số, SĐT, dân tộc, quốc tịch,
+--           3 nhóm địa chỉ (+ *_GOC), DQ_FLAGS
+--   Phần 3: GIOI_TINH, IS_ALIVE (BI), mã cũ để tra cứu (API), SYNC_DATE + ID làm con trỏ phân trang (API)
+-- Index phục vụ API ở sql/api/01_c360_indexes.sql; ở đây chỉ có PK.
 
 CREATE TABLE DHUB.C360_THONG_TIN_CA_NHAN (
-    -- ===== Khoa va truy vet ve dong nguon duoc chon =====
-    -- MA_CD = ma so BHXH hien hanh; khoa cua C360, Queue va Near Real-time
+    -- Khóa và truy vết về dòng nguồn được chọn
+    -- MA_CD = mã số BHXH hiện hành; khóa của C360, Queue và Near Real-time
     MA_CD               VARCHAR2(30 BYTE)    NOT NULL,
-    -- ma cu (API 1 do theo ma cu khi khong thay ma hien hanh)
+    -- mã cũ (API 1 dò theo mã cũ khi không thấy mã hiện hành)
     MA_CD_OLD           VARCHAR2(30 BYTE),
-    -- ho cua dong duoc chon (dong MODIFY_DATE moi nhat) -> dung cho doi soat Mirror <-> C360
+    -- hộ của dòng được chọn (dòng mới nhất), dùng cho đối soát Mirror <-> C360
     MA_HO_GD            VARCHAR2(30 BYTE),
-    -- ID cua dong nguon duoc chon -> cung SYNC_DATE lam con tro API 4
+    -- ID của dòng nguồn được chọn, cùng SYNC_DATE làm con trỏ API 4
     ID                  VARCHAR2(40 BYTE),
-    -- ===== Ho ten =====
-    -- da cat khoang trang thua o dau / giua / cuoi
+    -- Họ tên: đã cắt khoảng trắng thừa ở đầu / giữa / cuối
     HO_TEN              VARCHAR2(250 BYTE),
-    -- khong dau, viet hoa (API 3 tim theo cot nay)
+    -- không dấu, viết hoa (API 3 tìm theo cột này)
     HO_TEN_KHONG_DAU    VARCHAR2(250 BYTE),
-    -- ===== Nhan khau (BI) =====
+    -- Nhân khẩu (BI)
     GIOI_TINH           CHAR(1 BYTE),
     IS_ALIVE            CHAR(1 BYTE),
-    -- ===== Ngay sinh =====
-    -- 'YYYYMMDD' / 'YYYYMM' / 'YYYY'; NULL neu sai lich hoac nam ngoai khoang hop ly
+    -- Ngày sinh: 'YYYYMMDD' / 'YYYYMM' / 'YYYY'; NULL nếu sai lịch hoặc năm ngoài khoảng hợp lý
     NGAY_SINH           VARCHAR2(8 BYTE),
     NGAY_SINH_GOC       NUMBER,
-    -- ===== Dinh danh, lien lac =====
-    -- 12 so: lay tu SO_CCCD, khong co 12 so thi xet SO_CMTND
+    -- 12 số: lấy từ SO_CCCD, không có 12 số thì xét SO_CMTND
     SO_DINH_DANH        VARCHAR2(12 BYTE),
-    -- giu CMND goc: BI can tach "chi co CMND 9 so" voi "trong"
+    -- giữ CMND gốc: BI cần tách "chỉ có CMND 9 số" với "trống"
     SO_CMTND_GOC        VARCHAR2(50 BYTE),
-    -- bat dau bang 0, 10 hoac 11 so
+    -- bắt đầu bằng 0, 10 hoặc 11 số
     SO_DIEN_THOAI       VARCHAR2(11 BYTE),
-    -- ===== Danh muc =====
+    -- Danh mục
     MA_DAN_TOC          VARCHAR2(2 CHAR),
     TEN_DAN_TOC         VARCHAR2(100 CHAR),
     MA_QUOC_TICH        VARCHAR2(2 CHAR),
     TEN_QUOC_TICH       VARCHAR2(100 CHAR),
-    -- ===== 3 nhom dia chi: chuan (sau map) + goc (nguyen gia tri nguon) =====
-    -- Thuong tru
+    -- 3 nhóm địa chỉ: chuẩn (sau map) + gốc (nguyên giá trị nguồn)
+    -- Thường trú
     MA_TINH             VARCHAR2(3 BYTE),
     MA_XA               VARCHAR2(5 BYTE),
     MA_TINH_GOC         VARCHAR2(10 BYTE),
     MA_XA_GOC           VARCHAR2(10 BYTE),
-    -- Lien he
+    -- Liên hệ
     MA_TINH_LH          VARCHAR2(3 BYTE),
     MA_XA_LH            VARCHAR2(5 BYTE),
     MA_TINH_LH_GOC      VARCHAR2(10 BYTE),
     MA_XA_LH_GOC        VARCHAR2(10 BYTE),
-    -- Noi khai sinh
+    -- Nơi khai sinh
     MA_TINH_KS          VARCHAR2(3 BYTE),
     MA_XA_KS            VARCHAR2(5 BYTE),
     MA_TINH_KS_GOC      VARCHAR2(5 BYTE),
     MA_XA_KS_GOC        VARCHAR2(5 BYTE),
-    -- ===== Chat luong du lieu =====
-    -- cac ma loi noi bang ';' (vd 'TINH_LECH_XA;SDT_LOI'); NULL = sach hoan toan
+    -- các mã lỗi nối bằng ';' (vd 'TINH_LECH_XA;SDT_LOI'); NULL = sạch hoàn toàn
     DQ_FLAGS            VARCHAR2(1000 BYTE),
-    -- ===== Dong bo =====
-    -- thoi diem dong duoc Full Load / Near Real-time ghi (API 4, BI nhom 3)
+    -- thời điểm dòng được Full Load / Near Real-time ghi (API 4, BI nhóm 3)
     SYNC_DATE           DATE                 NOT NULL,
     CONSTRAINT PK_C360_THONG_TIN_CA_NHAN PRIMARY KEY (MA_CD)
 );

@@ -1,6 +1,6 @@
--- User chi doc cho cong cu BI (Superset). Chi duoc SELECT cac view V_BI_* (cap o 01_bi_views.sql),
--- khong ghi duoc vao C360 / Mirror.
--- Chay 1 lan bang SYS (ten va mat khau lay tu docker/.env: BI_USER / BI_PASSWORD, KHONG ghi vao file):
+-- User chỉ đọc cho công cụ BI (Superset): chỉ được SELECT các view V_BI_* (cấp ở 01_bi_views.sql),
+-- không ghi được vào C360 / Mirror.
+-- Chạy 1 lần bằng SYS (tên và mật khẩu lấy từ docker/.env: BI_USER / BI_PASSWORD, không ghi vào file):
 --   sqlplus sys/<ORACLE_PASSWORD>@//localhost:1521/FREEPDB1 as sysdba @/opt/sql/bi/00_bi_user.sql <BI_USER> <BI_PASSWORD>
 SET VERIFY OFF
 

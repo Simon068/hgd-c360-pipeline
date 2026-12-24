@@ -1,5 +1,5 @@
-"""Ham va task dung chung cho cac DAG: goi Oracle bang user DHUB (ket noi lay tu bien moi
-truong cua container) va cac buoc C360 ma DAG khoi tao lan DAG danh muc deu chay."""
+"""Hàm và task dùng chung cho các DAG: gọi Oracle bằng user DHUB (kết nối lấy từ biến môi
+trường của container) và các bước C360 mà DAG khởi tạo lẫn DAG danh mục đều chạy."""
 import hashlib
 import time
 
@@ -9,16 +9,16 @@ from generator import db
 
 SOURCE, SINK = "vss-source", "mirror-sink"
 JOB_NRT = "JOB_C360_NEAR_REAL_TIME"
-# Cung ten voi jobs/full_load.py (khong import file do: no nap pyspark moi lan Airflow doc DAG)
+# Cùng tên với jobs/full_load.py (không import file đó: nó nạp pyspark mỗi lần Airflow đọc DAG)
 QUEUE_TRIGGER = "TRG_MIR_NHANKHAU_QUEUE"
-# Bang ma view 05 doc ngoai bang nhan khau. Map da tinh hieu luc dia ban theo SYSDATE,
-# dan toc / quoc tich join thang theo ID / MA.
+# Bảng mà view 05 đọc ngoài bảng nhân khẩu. Map đã tính hiệu lực địa bàn theo SYSDATE,
+# dân tộc / quốc tịch join thẳng theo ID / MA.
 BANG_DANH_MUC = ["C360_MAP_DBHC_TINH", "C360_MAP_DBHC_XA", "MIR_VSS_DM_DANTOC", "MIR_VSS_DM_QUOC_TICH"]
 BIEN_DAU_VAN_TAY = "c360_dau_van_tay_danh_muc"
 
 
 def chay(sql, **binds):
-    """Chay 1 lenh hoac khoi PL/SQL roi COMMIT."""
+    """Chạy 1 lệnh hoặc khối PL/SQL rồi COMMIT."""
     with db.connect("dst") as conn, conn.cursor() as cur:
         cur.execute(sql, binds)
         conn.commit()
@@ -31,13 +31,13 @@ def doc(sql, **binds):
 
 
 def nrt_dang_tat():
-    """Job da tat va khong con lo nao dang chay."""
+    """Job đã tắt và không còn lô nào đang chạy."""
     enabled, state = doc("SELECT ENABLED, STATE FROM USER_SCHEDULER_JOBS WHERE JOB_NAME = :j", j=JOB_NRT)[0]
     return enabled == "FALSE" and state != "RUNNING"
 
 
 def dau_van_tay_danh_muc():
-    """SHA-256 noi dung cac bang danh muc ma C360 phu thuoc: giong nhau thi nap lai C360 cung ra ket qua cu."""
+    """SHA-256 nội dung các bảng danh mục mà C360 phụ thuộc: giống nhau thì nạp lại C360 cũng ra kết quả cũ."""
     h = hashlib.sha256()
     for bang in BANG_DANH_MUC:
         h.update(bang.encode())
@@ -48,14 +48,14 @@ def dau_van_tay_danh_muc():
 
 @task
 def khong_chay_chong(dag_khac, ti=None):
-    """Khoi tao va danh muc cung TRUNCATE / nap Mirror va tat bat job NRT: khong cho chay chong nhau."""
+    """Khởi tạo và danh mục cùng TRUNCATE / nạp Mirror và tắt bật job NRT: không cho chạy chồng nhau."""
     if ti.get_dr_count(dag_id=dag_khac, states=["queued", "running"]):
         raise RuntimeError(f"DAG {dag_khac} dang chay, cho no xong roi chay lai")
 
 
 @task
 def tat_near_real_time(timeout=300):
-    # force: khong bao loi khi lo dang chay; lo do chay not, ben duoi cho no xong
+    # force: không báo lỗi khi lô đang chạy; lô đó chạy nốt, bên dưới chờ nó xong
     chay(f"BEGIN DBMS_SCHEDULER.DISABLE('DHUB.{JOB_NRT}', force => TRUE); END;")
     deadline = time.time() + timeout
     while not nrt_dang_tat():

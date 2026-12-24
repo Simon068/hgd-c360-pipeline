@@ -1,1 +1,1 @@
-"""REST API tra cuu C360 (De Phan 3 muc 3). Diem vao: api/main.py."""
+"""REST API tra cứu C360 (Đề Phần 3 mục 3). Điểm vào: api/main.py."""

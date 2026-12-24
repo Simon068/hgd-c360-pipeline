@@ -1,8 +1,8 @@
-"""Sinh nguoi "sach", nhan ban trung ho, gan trang thai nghiep vu.
+"""Sinh người "sạch", nhân bản trùng hộ, gán trạng thái nghiệp vụ.
 
-Moi dong la mot dict theo ten cot cua VSS_HO_GD_NHANKHAU. Khoa bat dau bang "_"
-(vd "_tags") chi dung noi bo de thong ke, khong ghi xuong DB.
-Quy uoc gia lap: GIOI_TINH '1' = nam, '0' = nu.
+Mỗi dòng là một dict theo tên cột của VSS_HO_GD_NHANKHAU. Khóa bắt đầu bằng "_"
+(vd "_tags") chỉ dùng nội bộ để thống kê, không ghi xuống DB.
+Quy ước giả lập: GIOI_TINH '1' = nam, '0' = nữ.
 """
 import unicodedata
 import uuid
@@ -25,7 +25,7 @@ TEN = {"1": ["An", "Bình", "Cường", "Dũng", "Hải", "Hùng", "Khoa", "Long
 
 
 def make_name(rng, gender):
-    """Ho + dem + ten, vd 'Nguyễn Văn An'."""
+    """Họ + đệm + tên, vd 'Nguyễn Văn An'."""
     return f"{rng.choice(HO)} {rng.choice(DEM[gender])} {rng.choice(TEN[gender])}"
 
 
@@ -51,7 +51,7 @@ def _birthday(rng):
 
 
 def make_person(rng, fake, idx, lookups, home=None):
-    """home = (MA_HO_GD, tinh, xa, dia_chi) cua ho; None = nguoi nay lap ho moi."""
+    """home = (MA_HO_GD, tinh, xa, dia_chi) của hộ; None = người này lập hộ mới."""
     tinh, xa = (home[1], home[2]) if home else rng.choice(lookups["current_xa"])
     tinh_lh, xa_lh = (tinh, xa) if rng.random() < 0.8 else rng.choice(lookups["current_xa"])
     tinh_ks, xa_ks = rng.choice(lookups["current_xa"])
@@ -72,7 +72,7 @@ def make_person(rng, fake, idx, lookups, home=None):
         "NGAY_SINH": ngay_sinh,
         "QUOC_TICH": "VN",
         "DM_DAN_TOC_ID": rng.choices(lookups["dan_toc_ids"], weights=lookups["dan_toc_weights"])[0],
-        "IS_ALIVE": "0" if rng.random() < 0.02 else "1",   # De Phan 3 muc 2: BI phan bo theo IS_ALIVE
+        "IS_ALIVE": "0" if rng.random() < 0.02 else "1",   # Đề Phần 3 mục 2: BI phân bổ theo IS_ALIVE
         "SO_CCCD": f"0{tinh[:2]}{gender}{yy:02d}{rng.randint(0, 999999):06d}",
         "SO_CMTND": f"{rng.randint(100000000, 999999999)}" if rng.random() < 0.5 else None,
         "PHONE_NUMBER": f"09{rng.randint(0, 99999999):08d}",
@@ -90,11 +90,11 @@ def make_person(rng, fake, idx, lookups, home=None):
 
 
 def make_people(rng, fake, n, lookups, start_idx=1, start_ho=1):
-    """De muc 2.1, Phan 1 muc 3: nhieu nguoi chung 1 MA_HO_GD, moi ho dung 1 chu ho.
+    """Đề mục 2.1, Phần 1 mục 3: nhiều người chung 1 MA_HO_GD, mỗi hộ đúng 1 chủ hộ.
 
-    So nguoi/ho lay deu trong config.HO_SIZE_RANGE (GIA DINH, De khong cho so lieu).
-    Thanh vien dung chung dia chi thuong tru cua chu ho (truoc khi bi lam ban).
-    start_idx, start_ho: so thu tu MA_CD / MA_HO_GD dau tien (Script 2 noi tiep sau ma lon nhat).
+    Số người/hộ lấy đều trong config.HO_SIZE_RANGE (giả định, Đề không cho số liệu).
+    Thành viên dùng chung địa chỉ thường trú của chủ hộ (trước khi bị làm bẩn).
+    start_idx, start_ho: số thứ tự MA_CD / MA_HO_GD đầu tiên (Script 2 nối tiếp sau mã lớn nhất).
     """
     people, ho = [], start_ho - 1
     while len(people) < n:
@@ -117,10 +117,10 @@ def _n_at_least_one(rate, total):
 
 
 def degrade_older_row(rng, row):
-    """Dong ho cu hon kem day du hon dong moi nhat (thieu CCCD va/hoac chi co nam sinh).
+    """Dòng hộ cũ hơn kém đầy đủ hơn dòng mới nhất (thiếu CCCD và/hoặc chỉ có năm sinh).
 
-    De Phan 3 kiem tra C360 lay dung "dia chi, SO_CCCD, ngay sinh" cua dong MODIFY_DATE moi nhat:
-    cac dong phai khac nhau thi phep kiem tra moi co y nghia. Luon doi it nhat 1 truong.
+    Đề Phần 3 kiểm tra C360 lấy đúng "địa chỉ, SO_CCCD, ngày sinh" của dòng MODIFY_DATE mới nhất:
+    các dòng phải khác nhau thì phép kiểm tra mới có ý nghĩa. Luôn đổi ít nhất 1 trường.
     """
     no_cccd = rng.random() < config.DUP_OLDER_DEGRADE_RATE
     year_only = rng.random() < config.DUP_OLDER_DEGRADE_RATE
@@ -135,7 +135,7 @@ def degrade_older_row(rng, row):
 
 
 def duplicate_households(rng, people, lookups):
-    """Mot phan nguoi co 2-3 dong o cac ho khac nhau. Tra ve danh sach dong."""
+    """Một phần người có 2-3 dòng ở các hộ khác nhau. Trả về danh sách dòng."""
     dup_people = rng.sample(people, _n_at_least_one(config.DUP_PERSON_RATE, len(people)))
     n_newest_bad = _n_at_least_one(config.DUP_NEWEST_INVALID_RATE, len(dup_people))
     bad_set = {p["MA_CD"] for p in dup_people[:n_newest_bad]}
@@ -146,21 +146,21 @@ def duplicate_households(rng, people, lookups):
     for p in dup_people:
         used = {p["MA_HO_GD"]}
         group = [p]
-        n_extra = rng.choice([1, 2])                     # them 1-2 dong -> 2-3 dong (De Phan 1 muc 1)
-        offsets = sorted(rng.sample(range(1, 901), n_extra))   # so ngay lui, khac nhau
+        n_extra = rng.choice([1, 2])                     # thêm 1-2 dòng -> 2-3 dòng (Đề Phần 1 mục 1)
+        offsets = sorted(rng.sample(range(1, 901), n_extra))   # số ngày lùi, khác nhau
         for i, days in enumerate(offsets):
             extra = dict(p, _tags=set())
-            host = rng.choice(heads)                     # nhap vao 1 ho khac da co chu ho
+            host = rng.choice(heads)                     # nhập vào 1 hộ khác đã có chủ hộ
             while host["MA_HO_GD"] in used:
                 host = rng.choice(heads)
-            used.add(host["MA_HO_GD"])                   # (MA_CD, MA_HO_GD) khong trung (De muc 2.1)
+            used.add(host["MA_HO_GD"])                   # (MA_CD, MA_HO_GD) không trùng (Đề mục 2.1)
             extra["MA_HO_GD"] = host["MA_HO_GD"]
             extra["ID"] = _uuid(rng)
             extra["ISCHU_HO"], extra["QH_CHU_HO"] = "0", rng.choice(["02", "03", "04"])
             extra["MA_TINH"], extra["MA_XA"] = host["MA_TINH"], host["MA_XA"]
             extra["DIA_CHI"] = host["DIA_CHI"]
-            # De Phan 1 muc 1: MODIFY_DATE khac nhau. Dong nhan ban luon cu hon dong goc;
-            # neu cham moc 2015-01-02 thi lui them i gio de cac dong van khac nhau.
+            # Đề Phần 1 mục 1: MODIFY_DATE khác nhau. Dòng nhân bản luôn cũ hơn dòng gốc;
+            # nếu chạm mốc 2015-01-02 thì lùi thêm i giờ để các dòng vẫn khác nhau.
             md = p["MODIFY_DATE"] - timedelta(days=days)
             if md < floor:
                 md = floor - timedelta(hours=i + 1)
@@ -183,20 +183,20 @@ def duplicate_households(rng, people, lookups):
 
 
 def apply_business_status(rng, rows):
-    """2-3% dong bi loc: nua TYPEID G*, nua TRANG_THAI_DUYET 1/3/4."""
+    """2-3% dòng bị lọc: nửa TYPEID G*, nửa TRANG_THAI_DUYET 1/3/4."""
     candidates = [r for r in rows if "dup_newest_invalid" not in r["_tags"]]
     picked = rng.sample(candidates, _n_at_least_one(config.FILTER_ROW_RATE, len(rows)))
     half = len(picked) // 2
     for r in picked[:half]:
         r["TYPEID"] = rng.choice(["GT", "GM", "GG", "GK"])
         r["_tags"].add("filter_typeid")
-        if r["TYPEID"] == "GT":                      # THEM NGOAI DE (da duyet): giam tu -> da mat
+        if r["TYPEID"] == "GT":                      # thêm ngoài Đề (đã duyệt): giảm tử -> đã mất
             r["IS_ALIVE"] = "0"
     for r in picked[half:]:
         r["TRANG_THAI_DUYET"] = rng.choice([1, 3, 4])
         r["_tags"].add("filter_duyet")
 
-    # De muc 2.1: dong hop le co the mang ma tang/thay doi (khong bat dau bang G)
+    # Đề mục 2.1: dòng hợp lệ có thể mang mã tăng/thay đổi (không bắt đầu bằng G)
     for r in rows:
         if r["TYPEID"] is None and rng.random() < config.TYPEID_VALID_RATE:
             r["TYPEID"] = rng.choice(config.TYPEID_VALID_CODES)

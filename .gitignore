@@ -1,4 +1,4 @@
-# Bi mat & moi truong
+# Bí mật & môi trường
 .env
 *.env
 !.env.example
@@ -10,7 +10,7 @@ __pycache__/
 venv/
 .ipynb_checkpoints/
 
-# Du lieu sinh ra / file nang (khong day len Git)
+# Dữ liệu sinh ra / file nặng (không đẩy lên Git)
 data/
 *.csv
 *.parquet
@@ -20,7 +20,7 @@ spark-warehouse/
 metastore_db/
 checkpoint/
 
-# Driver JDBC (tai ve local)
+# Driver JDBC (tải về local)
 *.jar
 
 # Airflow
@@ -32,5 +32,5 @@ airflow/logs/
 .DS_Store
 Thumbs.db
 
-# Tai lieu noi bo (de bai) - khong dua len repo public
+# Tài liệu nội bộ (đề bài), không đưa lên repo public
 Yeucau_DataPipeline_HGD_C360_4Tuan.md

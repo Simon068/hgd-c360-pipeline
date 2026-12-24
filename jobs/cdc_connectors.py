@@ -1,15 +1,15 @@
-"""Dang ky / dieu khien connector Kafka Connect (De Phan 1 muc 3).
+"""Đăng ký / điều khiển connector Kafka Connect (Đề Phần 1 mục 3).
 
-Cau hinh connector nam o docker/connect/<ten>.json; mat khau viet dang "${env:...}",
-worker Connect tu doc tu bien moi truong (xem docker-compose.yml), khong nam trong file.
+Cấu hình connector nằm ở docker/connect/<ten>.json; mật khẩu viết dạng "${env:...}",
+worker Connect tự đọc từ biến môi trường (xem docker-compose.yml), không nằm trong file.
 
-    python -m jobs.cdc_connectors apply vss-source      # tao moi hoac cap nhat (PUT, chay lai duoc)
-    python -m jobs.cdc_connectors status                # trang thai moi connector va task
-    python -m jobs.cdc_connectors stop mirror-sink      # dung, giu cau hinh va vi tri da doc
-    python -m jobs.cdc_connectors reset-offsets vss-source   # xoa vi tri da doc (phai dang dung)
-    python -m jobs.cdc_connectors skip-to-end mirror-sink    # Sink bo qua su kien cu (phai dang dung)
-    python -m jobs.cdc_connectors resume vss-source     # chay lai
-DAG c360_khoi_tao dung cac ham nay de noi Source -> Full Load -> Sink (docs, Buoc 4 va Buoc 8).
+    python -m jobs.cdc_connectors apply vss-source      # tạo mới hoặc cập nhật (PUT, chạy lại được)
+    python -m jobs.cdc_connectors status                # trạng thái mọi connector và task
+    python -m jobs.cdc_connectors stop mirror-sink      # dừng, giữ cấu hình và vị trí đã đọc
+    python -m jobs.cdc_connectors reset-offsets vss-source   # xóa vị trí đã đọc (phải đang dừng)
+    python -m jobs.cdc_connectors skip-to-end mirror-sink    # Sink bỏ qua sự kiện cũ (phải đang dừng)
+    python -m jobs.cdc_connectors resume vss-source     # chạy lại
+DAG c360_khoi_tao dùng các hàm này để nối Source -> Full Load -> Sink (docs, Bước 4 và Bước 8).
 """
 import argparse
 import json
@@ -39,7 +39,7 @@ def _spec(name):
 
 
 def apply(name):
-    """PUT /connectors/<ten>/config: chua co thi tao, co roi thi cap nhat."""
+    """PUT /connectors/<ten>/config: chưa có thì tạo, có rồi thì cập nhật."""
     spec = _spec(name)
     r = _check(requests.put(f"{URL}/connectors/{spec['name']}/config", json=spec["config"], timeout=60))
     print(f"{spec['name']}: {'tao moi' if r.status_code == 201 else 'cap nhat'}")
@@ -59,8 +59,8 @@ def state(name):
 
 
 def stop(name, timeout=120):
-    """Dung connector, giu cau hinh va vi tri da doc. Chua co thi tao moi o trang thai STOPPED:
-    vi tri doc cua connector cung ten da xoa van con trong Kafka, phai xu ly truoc khi cho chay."""
+    """Dừng connector, giữ cấu hình và vị trí đã đọc. Chưa có thì tạo mới ở trạng thái STOPPED:
+    vị trí đọc của connector cùng tên đã xóa vẫn còn trong Kafka, phải xử lý trước khi cho chạy."""
     if exists(name):
         _check(requests.put(f"{URL}/connectors/{name}/stop", timeout=60))
     else:
@@ -82,18 +82,18 @@ def resume(name):
 
 
 def reset_offsets(name):
-    """Xoa vi tri da doc. Source bat lai se chup lai (snapshot no_data) tu SCN hien tai."""
+    """Xóa vị trí đã đọc. Source bật lại sẽ chụp lại (snapshot no_data) từ SCN hiện tại."""
     _check(requests.delete(f"{URL}/connectors/{name}/offsets", timeout=60))
     print(f"{name}: da xoa offset")
     return True
 
 
 def skip_to_end(name):
-    """Dua vi tri doc cua Sink (dang dung) toi cuoi topic.
+    """Đưa vị trí đọc của Sink (đang dừng) tới cuối topic.
 
-    Goi sau khi Source da dung: moi su kien trong topic luc nay xay ra truoc SCN S cua lan
-    Source doc lai, ban chup Full Load (X >= S) da chua ket qua cua chung. Neu de Sink doc
-    tiep, cac su kien cu nay se ghi de len Mirror vua Full Load.
+    Gọi sau khi Source đã dừng: mọi sự kiện trong topic lúc này xảy ra trước SCN S của lần
+    Source đọc lại, bản chụp Full Load (X >= S) đã chứa kết quả của chúng. Nếu để Sink đọc
+    tiếp, các sự kiện cũ này sẽ ghi đè lên Mirror vừa Full Load.
     """
     topics = _spec(name)["config"]["topics"].split(",")
     c = Consumer({"bootstrap.servers": os.environ["KAFKA_BOOTSTRAP"], "group.id": "hgd-cdc-connectors",
@@ -118,10 +118,13 @@ def skip_to_end(name):
 
 
 def wait_snapshot(name, timeout=300):
-    """Cho Source luu offset dau tien, tra ve SCN S: Source doc redo tu S tro di.
+    """Chờ Source lưu offset đầu tiên, trả về SCN S: Source đọc redo từ S trở đi.
 
-    Voi snapshot no_data, offset co snapshot_scn ngay sau khi chup cau truc bang, con
-    snapshot_completed = false cho den thay doi dau tien o nguon; khong can cho co do.
+    Với snapshot no_data, offset có snapshot_scn ngay sau khi chụp cấu trúc bảng, còn
+    snapshot_completed = false cho đến thay đổi đầu tiên ở nguồn; không cần chờ cờ đó.
+    Giao dịch mở trước S, COMMIT sau S: vss-source.json đặt
+    internal.log.mining.transaction.snapshot.boundary.mode = all (mặc định skip bỏ phần ghi trước S),
+    Source đọc giao dịch đó từ đầu (offset có snapshot_pending_tx); S vẫn là snapshot_scn.
     """
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -134,7 +137,7 @@ def wait_snapshot(name, timeout=300):
 
 
 def wait_running(name, timeout=120):
-    """Cho connector va moi task RUNNING; FAILED thi in loi va tra ve False."""
+    """Chờ connector và mọi task RUNNING; FAILED thì in lỗi và trả về False."""
     deadline = time.time() + timeout
     while time.time() < deadline:
         r = requests.get(f"{URL}/connectors/{name}/status", timeout=30)
