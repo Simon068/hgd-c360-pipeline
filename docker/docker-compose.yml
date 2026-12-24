@@ -5,7 +5,7 @@
 #   docker compose --profile cdc --profile ui up -d      -> + Kafka UI (chi bat khi can xem topic / LAG)
 #   docker compose --profile bi up -d --build            -> + Superset (Dashboard BI), http://localhost:8088
 #   docker compose --profile api up -d --build           -> + REST API C360, http://localhost:8000/docs
-# Airflow them vao sau, profile rieng (airflow); chi buoi demo toan trinh moi bat tat ca.
+#   docker compose --profile cdc --profile airflow up -d --build   -> + Airflow, http://localhost:8080
 name: hgd-c360-pipeline
 
 services:
@@ -137,6 +137,51 @@ services:
       API_DSN: oracle:1521/${ORACLE_PDB:?Dat ORACLE_PDB trong docker/.env}
     mem_limit: 256m
 
+  airflow:
+    # Lap lich job (De tuan 4): 1 container "airflow standalone" (scheduler, dag-processor,
+    # api-server, triggerer), LocalExecutor, metadata SQLite tren volume.
+    # Task Full Load chay Spark ngay trong container (~2 GB): tat Superset truoc khi chay DAG khoi tao.
+    profiles: ["airflow"]
+    build: ./airflow
+    image: hgd-airflow:3.4.1
+    container_name: airflow
+    # Ghi san mat khau admin tu docker/.env: SimpleAuthManager thay user da co trong file
+    # thi dung luon, khong tu sinh mat khau va khong in ra log.
+    command:
+      - bash
+      - -c
+      - >-
+        printf '{"admin": "%s"}\n' "$$AIRFLOW_ADMIN_PASSWORD"
+        > /opt/airflow/simple_auth_manager_passwords.json.generated
+        && exec airflow standalone
+    depends_on: [oracle]
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/hgd/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      # Mac dinh DAG moi bi tam dung -> DAG doi soat khong tu chay theo lich tren moi truong moi
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Asia/Ho_Chi_Minh
+      # Code generator / jobs mount vao /opt/hgd; ket noi lay tu day, khong mount docker/.env
+      PYTHONPATH: /opt/hgd
+      ORACLE_DSN: oracle:1521/${ORACLE_PDB:?Dat ORACLE_PDB trong docker/.env}
+      SRC_USER: ${SRC_USER:?Dat SRC_USER trong docker/.env}
+      SRC_PASSWORD: ${SRC_PASSWORD:?Dat SRC_PASSWORD trong docker/.env}
+      DST_USER: ${DST_USER:?Dat DST_USER trong docker/.env}
+      DST_PASSWORD: ${DST_PASSWORD:?Dat DST_PASSWORD trong docker/.env}
+      CONNECT_URL: http://connect:8083
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP_INTERNAL:?Dat KAFKA_BOOTSTRAP_INTERNAL trong docker/.env}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?Dat AIRFLOW_ADMIN_PASSWORD trong docker/.env}
+    volumes:
+      - ../airflow/dags:/opt/hgd/dags:ro
+      - ../generator:/opt/hgd/generator:ro
+      - ../jobs:/opt/hgd/jobs:ro
+      - ./connect:/opt/hgd/docker/connect:ro
+      - ../jars/ojdbc11.jar:/opt/hgd/jars/ojdbc11.jar:ro
+      - airflow-home:/opt/airflow
+    mem_limit: 3g
+
 volumes:
   oracle-data:
   superset-home:
+  airflow-home:
