@@ -1,0 +1,43 @@
+slice_name: Tỷ lệ đã có / chưa có số định danh 12 số theo tỉnh
+description: Mỗi thanh là 100% công dân của một tỉnh, chia 3 phần. Đã có số định danh 12 số hợp lệ; chưa có, chỉ CMND 9 số; chưa có, để trống (gồm cả số giấy tờ sai định dạng). Rê chuột lên thanh để xem tỷ lệ từng phần.
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  x_axis: TINH_HT
+  # 3 chỉ số thay cho groupby: Superset chỉ sắp trục khi không có groupby
+  groupby: []
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN LOAI_GIAY_TO = 'CO_DINH_DANH' THEN SO_NGUOI ELSE 0 END)
+    hasCustomLabel: true
+    label: Đã có số định danh 12 số
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN LOAI_GIAY_TO = 'CHI_CMND_9_SO' THEN SO_NGUOI ELSE 0 END)
+    hasCustomLabel: true
+    label: 'Chưa có: chỉ CMND 9 số'
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN LOAI_GIAY_TO = 'TRONG' THEN SO_NGUOI ELSE 0 END)
+    hasCustomLabel: true
+    label: 'Chưa có: để trống'
+  adhoc_filters: []
+  row_limit: 10000
+  orientation: horizontal
+  stack: Stack
+  contributionMode: row
+  show_value: false
+  show_legend: true
+  legendOrientation: top
+  x_axis_sort: TINH_HT
+  x_axis_sort_asc: false
+  xAxisLabelInterval: 0
+  xAxisLabelRotation: 0
+  y_axis_format: .0%
+  rich_tooltip: true
+  datasource: 2__table
+query_context: null
+cache_timeout: null
+uuid: e6ed38e4-e9d7-49f5-a0af-8781a62917bb
+version: 1.0.0
+dataset_uuid: 296ff6fd-309b-4aee-937e-db60ba3bc373

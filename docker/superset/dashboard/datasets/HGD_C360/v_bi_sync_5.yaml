@@ -1,7 +1,7 @@
 table_name: v_bi_sync
 main_dttm_col: PHUT
 currency_code_column: null
-description: null
+description: Lịch sử các lô đồng bộ trong Sync Log (view DHUB.V_BI_SYNC)
 default_endpoint: null
 offset: 0
 cache_timeout: null
@@ -29,7 +29,7 @@ metrics:
   warning_text: null
 columns:
 - column_name: PHUT
-  verbose_name: null
+  verbose_name: Phút
   is_dttm: true
   is_active: true
   type: DATE
@@ -42,7 +42,7 @@ columns:
   datetime_format: '%Y-%m-%d %H:%M:%S'
   extra: null
 - column_name: LOI
-  verbose_name: null
+  verbose_name: Nội dung lỗi
   is_dttm: false
   is_active: true
   type: VARCHAR(2000 CHAR)
@@ -55,7 +55,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: TRANG_THAI
-  verbose_name: null
+  verbose_name: Kết quả (mã)
   is_dttm: false
   is_active: true
   type: VARCHAR(10 CHAR)
@@ -68,7 +68,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: LOAI
-  verbose_name: null
+  verbose_name: Loại lô (mã)
   is_dttm: false
   is_active: true
   type: VARCHAR(20 CHAR)
@@ -81,7 +81,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: THOI_GIAN_GIAY
-  verbose_name: null
+  verbose_name: Thời gian xử lý (giây)
   is_dttm: false
   is_active: true
   type: BINARY_DOUBLE
@@ -94,7 +94,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: BAT_DAU
-  verbose_name: null
+  verbose_name: Bắt đầu
   is_dttm: true
   is_active: true
   type: TIMESTAMP
@@ -107,7 +107,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: SO_KHOA
-  verbose_name: null
+  verbose_name: Số mã công dân thay đổi
   is_dttm: false
   is_active: true
   type: NUMBER
@@ -120,7 +120,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: KET_THUC
-  verbose_name: null
+  verbose_name: Kết thúc
   is_dttm: true
   is_active: true
   type: TIMESTAMP
@@ -133,7 +133,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: SO_DELETE
-  verbose_name: null
+  verbose_name: DELETE (xóa khỏi C360)
   is_dttm: false
   is_active: true
   type: NUMBER
@@ -146,7 +146,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: ID
-  verbose_name: null
+  verbose_name: Số thứ tự lô
   is_dttm: false
   is_active: true
   type: NUMBER
@@ -159,7 +159,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: SO_MERGE
-  verbose_name: null
+  verbose_name: MERGE (thêm / cập nhật)
   is_dttm: false
   is_active: true
   type: NUMBER
@@ -167,6 +167,75 @@ columns:
   groupby: true
   filterable: true
   expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+# Cột tính toán: chỉ đổi mã loại lô / kết quả sang nhãn hiển thị.
+- column_name: LOAI_HT
+  verbose_name: Loại lô
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "CASE LOAI WHEN 'NEAR_REAL_TIME' THEN 'Near Real-time (mỗi phút)' WHEN 'FULL_LOAD' THEN 'Full Load (nạp lại toàn bộ)' ELSE LOAI END"
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TRANG_THAI_HT
+  verbose_name: Kết quả
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "CASE TRANG_THAI WHEN 'OK' THEN 'Thành công' WHEN 'LOI' THEN 'Lỗi' ELSE TRANG_THAI END"
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+# Trục thời gian dạng chữ: Superset 6.1 ép cột thời gian thành trục phân loại thì nhãn ra NaN.
+# Định dạng YYYY-MM-DD... để sắp theo chữ cũng đúng thứ tự thời gian.
+- column_name: PHUT_HT
+  verbose_name: Phút
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(20)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "TO_CHAR(PHUT, 'YYYY-MM-DD HH24:MI')"
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+# 1 giây có thể có nhiều lô -> thêm số thứ tự lô để mỗi lô là 1 cột riêng.
+- column_name: LO_HT
+  verbose_name: Lô (giờ bắt đầu, số thứ tự)
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(60)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "TO_CHAR(BAT_DAU, 'YYYY-MM-DD HH24:MI:SS') || ' (lô ' || ID || ')'"
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: LOI_HT
+  verbose_name: Nội dung lỗi
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(2000)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "NVL(LOI, '-')"
   description: null
   python_date_format: null
   datetime_format: null

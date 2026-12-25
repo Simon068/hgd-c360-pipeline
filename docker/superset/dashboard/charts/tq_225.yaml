@@ -1,0 +1,25 @@
+slice_name: Tổng số lỗi ghi nhận
+description: Cộng số lỗi của mọi công dân.
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  viz_type: big_number_total
+  metric:
+    expressionType: SQL
+    sqlExpression: SUM(CASE WHEN THU_TU BETWEEN 1 AND 9 THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Tổng số lỗi
+  subtitle: 1 công dân có thể mắc nhiều lỗi
+  header_font_size: 0.45
+  subtitle_font_size: 0.2
+  y_axis_format: ',d'
+  time_format: smart_date
+  force_timestamp_formatting: false
+  adhoc_filters: []
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: f8b33faa-00d7-5597-b43b-c250b964514c
+version: 1.0.0
+dataset_uuid: 0e9c7167-d352-5c1b-bfaf-42c17441ebc0

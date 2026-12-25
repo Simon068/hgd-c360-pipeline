@@ -1,7 +1,7 @@
 table_name: v_bi_dq_tinh
 main_dttm_col: null
 currency_code_column: null
-description: null
+description: Tỷ lệ công dân có ít nhất 1 cờ lỗi, theo tỉnh (view DHUB.V_BI_DQ_TINH)
 default_endpoint: null
 offset: 0
 cache_timeout: null
@@ -29,7 +29,7 @@ metrics:
   warning_text: null
 columns:
 - column_name: TEN_TINH
-  verbose_name: null
+  verbose_name: Tỉnh / Thành phố
   is_dttm: false
   is_active: true
   type: VARCHAR(200 CHAR)
@@ -42,7 +42,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: MA_TINH
-  verbose_name: null
+  verbose_name: Mã tỉnh
   is_dttm: false
   is_active: true
   type: VARCHAR(16 CHAR)
@@ -55,7 +55,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: TY_LE_LOI
-  verbose_name: null
+  verbose_name: Tỷ lệ có lỗi (%)
   is_dttm: false
   is_active: true
   type: BINARY_DOUBLE
@@ -68,7 +68,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: TONG_DONG
-  verbose_name: null
+  verbose_name: Tổng số công dân
   is_dttm: false
   is_active: true
   type: NUMBER
@@ -81,7 +81,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: SO_DONG_LOI
-  verbose_name: null
+  verbose_name: Số công dân có lỗi
   is_dttm: false
   is_active: true
   type: NUMBER
@@ -90,6 +90,19 @@ columns:
   filterable: true
   expression: ''
   description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TINH_HT
+  verbose_name: Tỉnh / Thành phố
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(300)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "CASE WHEN TEN_TINH = '(khong xac dinh)' THEN 'Chưa xác định' ELSE REGEXP_REPLACE(TEN_TINH, '^(Tỉnh|Thành phố) ', '') END"
+  description: Tên tỉnh bỏ chữ Tỉnh / Thành phố ở đầu để nhãn trục gọn
   python_date_format: null
   datetime_format: null
   extra: null

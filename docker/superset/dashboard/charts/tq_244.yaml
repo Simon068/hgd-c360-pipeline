@@ -1,0 +1,32 @@
+slice_name: Đối soát gần nhất
+description: Số kiểm tra bị lệch ở lần đối soát gần nhất, gồm cả độ trễ Mirror so với nguồn; trống là lần đó chạy lỗi.
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  viz_type: big_number_total
+  metric:
+    expressionType: SQL
+    sqlExpression: MAX(CASE WHEN KET_QUA = 'LOI' THEN NULL ELSE SO_KIEM_TRA_LECH END) KEEP (DENSE_RANK LAST ORDER BY ID)
+    hasCustomLabel: true
+    label: Số kiểm tra lệch
+  subtitle: Số kiểm tra lệch; 0 là khớp hết
+  header_font_size: 0.45
+  subtitle_font_size: 0.2
+  y_axis_format: ',d'
+  time_format: smart_date
+  force_timestamp_formatting: false
+  conditional_formatting:
+  - column: Số kiểm tra lệch
+    operator: '>'
+    colorScheme: '#D96B43'
+    useGradient: false
+    toTextColor: false
+    targetValue: 0
+  adhoc_filters: []
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 96940478-1756-5fad-b563-2661b8d0b5f3
+version: 1.0.0
+dataset_uuid: 587bae0b-b151-531d-90b8-688aa00a9858

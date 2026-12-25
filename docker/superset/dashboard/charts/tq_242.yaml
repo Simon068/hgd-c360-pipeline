@@ -1,0 +1,35 @@
+slice_name: Lô Near Real-time gần nhất
+description: Thời điểm lô thành công gần nhất ghi xong vào C360 (không tính lô lỗi, vì lô lỗi được hoàn tác).
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  viz_type: big_number_total
+  metric:
+    expressionType: SQL
+    sqlExpression: MAX(KET_THUC)
+    hasCustomLabel: true
+    label: Lô gần nhất
+  subtitle: Lô thành công gần nhất ghi xong
+  header_font_size: 0.45
+  subtitle_font_size: 0.2
+  y_axis_format: ',d'
+  time_format: '%d/%m/%Y %H:%M:%S'
+  force_timestamp_formatting: true
+  adhoc_filters:
+  - expressionType: SIMPLE
+    subject: LOAI
+    operator: ==
+    comparator: NEAR_REAL_TIME
+    clause: WHERE
+  - expressionType: SIMPLE
+    subject: TRANG_THAI
+    operator: ==
+    comparator: OK
+    clause: WHERE
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: f935eeb7-a427-58f4-83d7-b694acaed0a4
+version: 1.0.0
+dataset_uuid: e5dd6487-21e3-4feb-9874-f4b49e4c29ea

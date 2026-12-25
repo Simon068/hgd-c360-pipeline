@@ -1,0 +1,35 @@
+slice_name: Tỷ lệ có lỗi theo địa bàn (12 tỉnh / thành phố cao nhất)
+description: Tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh; cao nhất ở trên.
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  x_axis: TINH_HT
+  metrics:
+  - expressionType: SQL
+    sqlExpression: CAST(SUM(CASE WHEN THU_TU = 10 THEN SO_DONG ELSE 0 END) / NULLIF(SUM(CASE WHEN THU_TU = 0 THEN TONG_DONG ELSE 0 END), 0) AS BINARY_DOUBLE)
+    hasCustomLabel: true
+    label: Tỷ lệ có lỗi
+  groupby: []
+  row_limit: 12
+  orientation: horizontal
+  color_by_primary_axis: false
+  show_value: true
+  show_legend: false
+  legendOrientation: top
+  legendType: plain
+  xAxisLabelInterval: 0
+  xAxisLabelRotation: 0
+  y_axis_format: .1%
+  rich_tooltip: true
+  x_axis_sort: Tỷ lệ có lỗi
+  x_axis_sort_asc: true
+  order_desc: true
+  adhoc_filters: []
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 316c5407-ec02-5a1d-b57b-31b63544a3db
+version: 1.0.0
+dataset_uuid: 0e9c7167-d352-5c1b-bfaf-42c17441ebc0

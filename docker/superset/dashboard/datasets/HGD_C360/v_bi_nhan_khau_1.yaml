@@ -1,7 +1,7 @@
 table_name: v_bi_nhan_khau
 main_dttm_col: null
 currency_code_column: null
-description: null
+description: Số công dân theo tỉnh, xã, nhóm tuổi, giới tính, tình trạng sống (view DHUB.V_BI_NHAN_KHAU)
 default_endpoint: null
 offset: 0
 cache_timeout: null
@@ -29,7 +29,7 @@ metrics:
   warning_text: null
 columns:
 - column_name: TEN_XA
-  verbose_name: null
+  verbose_name: Xã / Phường
   is_dttm: false
   is_active: true
   type: VARCHAR(200 CHAR)
@@ -42,7 +42,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: TEN_TINH
-  verbose_name: null
+  verbose_name: Tỉnh / Thành phố
   is_dttm: false
   is_active: true
   type: VARCHAR(200 CHAR)
@@ -55,7 +55,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: MA_XA
-  verbose_name: null
+  verbose_name: Mã xã
   is_dttm: false
   is_active: true
   type: VARCHAR(16 CHAR)
@@ -68,7 +68,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: MA_TINH
-  verbose_name: null
+  verbose_name: Mã tỉnh
   is_dttm: false
   is_active: true
   type: VARCHAR(16 CHAR)
@@ -81,7 +81,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: NHOM_TUOI
-  verbose_name: null
+  verbose_name: Nhóm tuổi (mã)
   is_dttm: false
   is_active: true
   type: VARCHAR(81 CHAR)
@@ -94,7 +94,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: TINH_TRANG_SONG
-  verbose_name: null
+  verbose_name: Tình trạng sống (mã)
   is_dttm: false
   is_active: true
   type: VARCHAR(8 CHAR)
@@ -107,7 +107,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: GIOI_TINH
-  verbose_name: null
+  verbose_name: Giới tính (mã)
   is_dttm: false
   is_active: true
   type: VARCHAR(8 CHAR)
@@ -120,7 +120,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: SO_NGUOI
-  verbose_name: null
+  verbose_name: Số công dân
   is_dttm: false
   is_active: true
   type: NUMBER
@@ -128,6 +128,72 @@ columns:
   groupby: true
   filterable: true
   expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+# Cột tính toán: chỉ đổi giá trị không dấu của view sang nhãn hiển thị, không đổi số liệu.
+- column_name: NHOM_TUOI_HT
+  verbose_name: Nhóm tuổi
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "CASE WHEN NHOM_TUOI = 'Khong ro' THEN 'Không rõ' ELSE NHOM_TUOI || ' tuổi' END"
+  description: Nhóm 10 tuổi tính theo năm sinh; Không rõ = không có ngày sinh hợp lệ
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: GIOI_TINH_HT
+  verbose_name: Giới tính
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "CASE GIOI_TINH WHEN 'Nam' THEN 'Nam' WHEN 'Nu' THEN 'Nữ' ELSE 'Không rõ' END"
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TINH_TRANG_SONG_HT
+  verbose_name: Tình trạng sống
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "CASE TINH_TRANG_SONG WHEN 'Con song' THEN 'Còn sống' WHEN 'Da mat' THEN 'Đã mất' ELSE 'Không rõ' END"
+  description: Theo cột IS_ALIVE
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TINH_HT
+  verbose_name: Tỉnh / Thành phố
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(300)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "CASE WHEN TEN_TINH = '(khong xac dinh)' THEN 'Chưa xác định' ELSE REGEXP_REPLACE(TEN_TINH, '^(Tỉnh|Thành phố) ', '') END"
+  description: Tên tỉnh bỏ chữ Tỉnh / Thành phố ở đầu để nhãn trục gọn
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: XA_HT
+  verbose_name: Xã / Phường
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(300)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "CASE WHEN TEN_XA = '(khong xac dinh)' THEN 'Chưa xác định' ELSE TEN_XA END"
   description: null
   python_date_format: null
   datetime_format: null

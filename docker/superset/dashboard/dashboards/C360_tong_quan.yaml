@@ -1,0 +1,999 @@
+dashboard_title: C360 - Nhân khẩu, định danh và chất lượng dữ liệu
+description: null
+css: |
+  /* Số lớn trên thẻ KPI: đậm hơn để dễ đọc từ xa */
+  .header-line { font-weight: 600; }
+  /* Dòng mô tả dưới số */
+  .subheader-line { opacity: 0.85; }
+  /* Tiêu đề các mục trong tab: giãn chữ, nhạt hơn tiêu đề biểu đồ */
+  .dashboard-component-header { letter-spacing: 0.04em; opacity: 0.9; }
+  /* Ghi chú cuối tab: chữ nhỏ */
+  .dashboard-markdown { font-size: 13px; }
+slug: c360-tong-quan
+certified_by: null
+certification_details: null
+published: false
+uuid: 9d8ac39e-5581-53bb-b6c0-4726bf362145
+position:
+  DASHBOARD_VERSION_KEY: v2
+  ROOT_ID:
+    type: ROOT
+    id: ROOT_ID
+    children:
+    - TABS-tq
+  TABS-tq:
+    type: TABS
+    id: TABS-tq
+    children:
+    - TAB-tq0
+    - TAB-tq1
+    - TAB-tq2
+    parents:
+    - ROOT_ID
+  HEADER-tq0-0:
+    type: HEADER
+    id: HEADER-tq0-0
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    meta:
+      text: TỔNG QUAN NHÂN KHẨU VÀ ĐỊNH DANH
+      headerSize: SMALL_HEADER
+      background: BACKGROUND_TRANSPARENT
+  ROW-tq0-1:
+    type: ROW
+    id: ROW-tq0-1
+    children:
+    - CHART-tq201
+    - CHART-tq204
+    - CHART-tq205
+    - CHART-tq206
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq201:
+    type: CHART
+    id: CHART-tq201
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    - ROW-tq0-1
+    meta:
+      chartId: 201
+      uuid: 88e86b3c-4511-5510-b806-f26ff36ed192
+      width: 3
+      height: 18
+      sliceName: Tổng số công dân
+  CHART-tq204:
+    type: CHART
+    id: CHART-tq204
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    - ROW-tq0-1
+    meta:
+      chartId: 204
+      uuid: 16577cb4-fecf-56a6-a250-2824a315b3bc
+      width: 3
+      height: 18
+      sliceName: Có định danh 12 số
+  CHART-tq205:
+    type: CHART
+    id: CHART-tq205
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    - ROW-tq0-1
+    meta:
+      chartId: 205
+      uuid: dd257418-38e3-5058-ac5a-f0ae32e556d6
+      width: 3
+      height: 18
+      sliceName: Chỉ có CMND 9 số
+  CHART-tq206:
+    type: CHART
+    id: CHART-tq206
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    - ROW-tq0-1
+    meta:
+      chartId: 206
+      uuid: 15a2845d-a724-5e12-843d-03f559c0bb2e
+      width: 3
+      height: 18
+      sliceName: Chưa có giấy tờ
+  HEADER-tq0-2:
+    type: HEADER
+    id: HEADER-tq0-2
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    meta:
+      text: ĐỊNH DANH THEO ĐỊA BÀN VÀ CƠ CẤU NHÂN KHẨU
+      headerSize: SMALL_HEADER
+      background: BACKGROUND_TRANSPARENT
+  ROW-tq0-3:
+    type: ROW
+    id: ROW-tq0-3
+    children:
+    - CHART-tq211
+    - CHART-tq212
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq211:
+    type: CHART
+    id: CHART-tq211
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    - ROW-tq0-3
+    meta:
+      chartId: 211
+      uuid: c8ba5eeb-ea20-532c-95ab-f2bfbd23668a
+      width: 7
+      height: 75
+      sliceName: Tỷ lệ định danh của 12 tỉnh / thành phố đông dân nhất
+  CHART-tq212:
+    type: CHART
+    id: CHART-tq212
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    - ROW-tq0-3
+    meta:
+      chartId: 212
+      uuid: 4ce569ea-767f-5215-a055-70eecd0ba6ec
+      width: 5
+      height: 75
+      sliceName: Nhóm tuổi và giới tính
+  HEADER-tq0-4:
+    type: HEADER
+    id: HEADER-tq0-4
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    meta:
+      text: BẢNG TỔNG HỢP THEO ĐỊA BÀN
+      headerSize: SMALL_HEADER
+      background: BACKGROUND_TRANSPARENT
+  ROW-tq0-5:
+    type: ROW
+    id: ROW-tq0-5
+    children:
+    - CHART-tq213
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq213:
+    type: CHART
+    id: CHART-tq213
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    - ROW-tq0-5
+    meta:
+      chartId: 213
+      uuid: 9b97f016-203d-5163-90db-017f977e3046
+      width: 12
+      height: 90
+      sliceName: Tổng hợp nhân khẩu và định danh theo tỉnh / thành phố
+  ROW-tq0-6:
+    type: ROW
+    id: ROW-tq0-6
+    children:
+    - CHART-tq214
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq214:
+    type: CHART
+    id: CHART-tq214
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    - ROW-tq0-6
+    meta:
+      chartId: 214
+      uuid: 0205ee1d-37a5-56a0-abf8-db04a7582f42
+      width: 12
+      height: 90
+      sliceName: Tổng hợp nhân khẩu và định danh theo xã / phường
+  ROW-tq0-note:
+    type: ROW
+    id: ROW-tq0-note
+    children:
+    - MARKDOWN-tq0
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  MARKDOWN-tq0:
+    type: MARKDOWN
+    id: MARKDOWN-tq0
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    - ROW-tq0-note
+    meta:
+      width: 12
+      height: 14
+      code: '**Ghi chú.** Ba ô lọc *Tỉnh / Thành phố*, *Loại giấy tờ*, *Tình trạng sống* áp dụng cho tab này (ô Tỉnh áp dụng cả tab Chất lượng dữ liệu); để trống là toàn quốc. "Trống hoặc sai định dạng": không có số định danh 12 số, không có CMND 9 số hợp lệ. Tuổi = năm hiện tại trừ năm sinh. "Chưa xác định": mã tỉnh / xã không có trong danh mục, hoặc xã cũ tách về nhiều xã mới nên không tự chọn được xã, hoặc đơn vị hành chính đã hết hiệu lực trong danh mục. Số còn sống / đã mất ở 2 cột cuối bảng tổng hợp; dòng Summary cuối bảng là tổng các dòng đang lọc.'
+  TAB-tq0:
+    type: TAB
+    id: TAB-tq0
+    children:
+    - HEADER-tq0-0
+    - ROW-tq0-1
+    - HEADER-tq0-2
+    - ROW-tq0-3
+    - HEADER-tq0-4
+    - ROW-tq0-5
+    - ROW-tq0-6
+    - ROW-tq0-note
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    meta:
+      text: 1. Thống kê nhân khẩu & định danh
+  HEADER-tq1-0:
+    type: HEADER
+    id: HEADER-tq1-0
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    meta:
+      text: BÁO CÁO CHẤT LƯỢNG DỮ LIỆU
+      headerSize: SMALL_HEADER
+      background: BACKGROUND_TRANSPARENT
+  ROW-tq1-1:
+    type: ROW
+    id: ROW-tq1-1
+    children:
+    - CHART-tq221
+    - CHART-tq222
+    - CHART-tq224
+    - CHART-tq225
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq221:
+    type: CHART
+    id: CHART-tq221
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    - ROW-tq1-1
+    meta:
+      chartId: 221
+      uuid: 7b7f8715-4fe8-53b2-9dc3-edcec2bb3b01
+      width: 3
+      height: 18
+      sliceName: Số công dân kiểm tra
+  CHART-tq222:
+    type: CHART
+    id: CHART-tq222
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    - ROW-tq1-1
+    meta:
+      chartId: 222
+      uuid: cf6cc003-bc5a-52c3-913e-64b175bffb1d
+      width: 3
+      height: 18
+      sliceName: Dữ liệu sạch
+  CHART-tq224:
+    type: CHART
+    id: CHART-tq224
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    - ROW-tq1-1
+    meta:
+      chartId: 224
+      uuid: c3608651-a77b-5d94-9cd0-ee7f57cff662
+      width: 3
+      height: 18
+      sliceName: Có lỗi
+  CHART-tq225:
+    type: CHART
+    id: CHART-tq225
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    - ROW-tq1-1
+    meta:
+      chartId: 225
+      uuid: f8b33faa-00d7-5597-b43b-c250b964514c
+      width: 3
+      height: 18
+      sliceName: Tổng số lỗi ghi nhận
+  HEADER-tq1-2:
+    type: HEADER
+    id: HEADER-tq1-2
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    meta:
+      text: LỖI THEO LOẠI VÀ THEO ĐỊA BÀN
+      headerSize: SMALL_HEADER
+      background: BACKGROUND_TRANSPARENT
+  ROW-tq1-3:
+    type: ROW
+    id: ROW-tq1-3
+    children:
+    - CHART-tq231
+    - CHART-tq232
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq231:
+    type: CHART
+    id: CHART-tq231
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    - ROW-tq1-3
+    meta:
+      chartId: 231
+      uuid: db215549-f9a6-5b10-9a83-d1fef2e1985d
+      width: 6
+      height: 75
+      sliceName: Số công dân mắc từng loại lỗi, kèm tỷ lệ (toàn quốc)
+  CHART-tq232:
+    type: CHART
+    id: CHART-tq232
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    - ROW-tq1-3
+    meta:
+      chartId: 232
+      uuid: 316c5407-ec02-5a1d-b57b-31b63544a3db
+      width: 6
+      height: 75
+      sliceName: Tỷ lệ có lỗi theo địa bàn (12 tỉnh / thành phố cao nhất)
+  HEADER-tq1-4:
+    type: HEADER
+    id: HEADER-tq1-4
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    meta:
+      text: MA TRẬN LỖI CHI TIẾT
+      headerSize: SMALL_HEADER
+      background: BACKGROUND_TRANSPARENT
+  ROW-tq1-5:
+    type: ROW
+    id: ROW-tq1-5
+    children:
+    - CHART-tq233
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq233:
+    type: CHART
+    id: CHART-tq233
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    - ROW-tq1-5
+    meta:
+      chartId: 233
+      uuid: a965aacb-405e-5b13-99e9-82eb1b9714c7
+      width: 12
+      height: 90
+      sliceName: Ma trận lỗi theo tỉnh / thành phố
+  ROW-tq1-note:
+    type: ROW
+    id: ROW-tq1-note
+    children:
+    - MARKDOWN-tq1
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  MARKDOWN-tq1:
+    type: MARKDOWN
+    id: MARKDOWN-tq1
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq1
+    - ROW-tq1-note
+    meta:
+      width: 12
+      height: 14
+      code: '**Ghi chú.** Một công dân có thể mắc nhiều lỗi cùng lúc, nên tổng số lỗi lớn hơn số công dân có lỗi. Dòng Summary cuối ma trận là tổng của các tỉnh đang chọn. Tỉnh "Chưa xác định" luôn 100% có lỗi vì không xác định được tỉnh cũng là 1 lỗi. Lỗi tỉnh / xã tính trên cả 3 nhóm địa chỉ của công dân, còn hàng tỉnh lấy theo địa chỉ thường trú, nên một tỉnh có thật vẫn có thể có người "có địa chỉ không xác định tỉnh".'
+  TAB-tq1:
+    type: TAB
+    id: TAB-tq1
+    children:
+    - HEADER-tq1-0
+    - ROW-tq1-1
+    - HEADER-tq1-2
+    - ROW-tq1-3
+    - HEADER-tq1-4
+    - ROW-tq1-5
+    - ROW-tq1-note
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    meta:
+      text: 2. Chất lượng dữ liệu
+  HEADER-tq2-0:
+    type: HEADER
+    id: HEADER-tq2-0
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    meta:
+      text: GIÁM SÁT VẬN HÀNH ĐỒNG BỘ VÀ ĐỐI SOÁT
+      headerSize: SMALL_HEADER
+      background: BACKGROUND_TRANSPARENT
+  ROW-tq2-1:
+    type: ROW
+    id: ROW-tq2-1
+    children:
+    - CHART-tq241
+    - CHART-tq242
+    - CHART-tq243
+    - CHART-tq244
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq241:
+    type: CHART
+    id: CHART-tq241
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - ROW-tq2-1
+    meta:
+      chartId: 241
+      uuid: 3374dc3b-44a0-545b-8915-1ec520318b5f
+      width: 3
+      height: 18
+      sliceName: Chờ đồng bộ (hàng đợi)
+  CHART-tq242:
+    type: CHART
+    id: CHART-tq242
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - ROW-tq2-1
+    meta:
+      chartId: 242
+      uuid: f935eeb7-a427-58f4-83d7-b694acaed0a4
+      width: 3
+      height: 18
+      sliceName: Lô Near Real-time gần nhất
+  CHART-tq243:
+    type: CHART
+    id: CHART-tq243
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - ROW-tq2-1
+    meta:
+      chartId: 243
+      uuid: 260375e4-8f05-5ad6-aeeb-94a291bab3eb
+      width: 3
+      height: 18
+      sliceName: Lô Near Real-time bị lỗi
+  CHART-tq244:
+    type: CHART
+    id: CHART-tq244
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - ROW-tq2-1
+    meta:
+      chartId: 244
+      uuid: 96940478-1756-5fad-b563-2661b8d0b5f3
+      width: 3
+      height: 18
+      sliceName: Đối soát gần nhất
+  HEADER-tq2-2:
+    type: HEADER
+    id: HEADER-tq2-2
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    meta:
+      text: HIỆU NĂNG NEAR REAL-TIME
+      headerSize: SMALL_HEADER
+      background: BACKGROUND_TRANSPARENT
+  ROW-tq2-3:
+    type: ROW
+    id: ROW-tq2-3
+    children:
+    - CHART-tq245
+    - CHART-tq246
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq245:
+    type: CHART
+    id: CHART-tq245
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - ROW-tq2-3
+    meta:
+      chartId: 245
+      uuid: 40ffb364-7269-5101-994a-13e5b05e845f
+      width: 6
+      height: 66
+      sliceName: Thời gian xử lý từng lô Near Real-time (giây)
+  CHART-tq246:
+    type: CHART
+    id: CHART-tq246
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - ROW-tq2-3
+    meta:
+      chartId: 246
+      uuid: 88d4e92a-79fb-532c-9d64-809ca8065829
+      width: 6
+      height: 66
+      sliceName: Khối lượng biến động mỗi phút (MERGE và DELETE)
+  HEADER-tq2-4:
+    type: HEADER
+    id: HEADER-tq2-4
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    meta:
+      text: NHẬT KÝ VẬN HÀNH
+      headerSize: SMALL_HEADER
+      background: BACKGROUND_TRANSPARENT
+  ROW-tq2-5-0-0:
+    type: ROW
+    id: ROW-tq2-5-0-0
+    children:
+    - CHART-tq247
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - TABS-tq2-5
+    - TAB-tq2-5-0
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq247:
+    type: CHART
+    id: CHART-tq247
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - TABS-tq2-5
+    - TAB-tq2-5-0
+    - ROW-tq2-5-0-0
+    meta:
+      chartId: 247
+      uuid: 2d0f2885-2c75-5933-957f-369d0ae534ce
+      width: 12
+      height: 62
+      sliceName: Các lô Near Real-time gần nhất
+  TAB-tq2-5-0:
+    type: TAB
+    id: TAB-tq2-5-0
+    children:
+    - ROW-tq2-5-0-0
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - TABS-tq2-5
+    meta:
+      text: Các lô gần nhất
+  ROW-tq2-5-1-0:
+    type: ROW
+    id: ROW-tq2-5-1-0
+    children:
+    - CHART-tq248
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - TABS-tq2-5
+    - TAB-tq2-5-1
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq248:
+    type: CHART
+    id: CHART-tq248
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - TABS-tq2-5
+    - TAB-tq2-5-1
+    - ROW-tq2-5-1-0
+    meta:
+      chartId: 248
+      uuid: c2c222bd-e62e-5dfd-8999-a9c0409602f5
+      width: 12
+      height: 40
+      sliceName: Các lô bị lỗi (trống là chưa có lô nào lỗi)
+  TAB-tq2-5-1:
+    type: TAB
+    id: TAB-tq2-5-1
+    children:
+    - ROW-tq2-5-1-0
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - TABS-tq2-5
+    meta:
+      text: Các lô bị lỗi
+  TABS-tq2-5:
+    type: TABS
+    id: TABS-tq2-5
+    children:
+    - TAB-tq2-5-0
+    - TAB-tq2-5-1
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    meta: {}
+  HEADER-tq2-6:
+    type: HEADER
+    id: HEADER-tq2-6
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    meta:
+      text: LỊCH SỬ ĐỐI SOÁT BA TẦNG
+      headerSize: SMALL_HEADER
+      background: BACKGROUND_TRANSPARENT
+  ROW-tq2-7:
+    type: ROW
+    id: ROW-tq2-7
+    children:
+    - CHART-tq249
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-tq249:
+    type: CHART
+    id: CHART-tq249
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - ROW-tq2-7
+    meta:
+      chartId: 249
+      uuid: 9d195a45-3f34-5de0-9ed1-4df17a6cecdf
+      width: 12
+      height: 62
+      sliceName: Lịch sử đối soát ba tầng (nguồn - Mirror - C360)
+  ROW-tq2-note:
+    type: ROW
+    id: ROW-tq2-note
+    children:
+    - MARKDOWN-tq2
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  MARKDOWN-tq2:
+    type: MARKDOWN
+    id: MARKDOWN-tq2
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq2
+    - ROW-tq2-note
+    meta:
+      width: 12
+      height: 14
+      code: '**Ghi chú.** Mỗi phút job Near Real-time lấy các mã công dân thay đổi ra khỏi hàng đợi rồi MERGE (thêm / cập nhật) hoặc DELETE trên C360; phút không có thay đổi thì không có lô. Ô *Khoảng thời gian* áp dụng cho thẻ số lô lỗi, 2 biểu đồ và 2 bảng lô; thẻ số lô lỗi lớn hơn 0 thì mở tab con *Các lô bị lỗi* để xem nội dung lỗi. Thẻ đối soát đếm số kiểm tra bị lệch ở lần chạy gần nhất, gồm cả trường hợp Mirror chậm hơn nguồn (lúc đối soát CDC chưa chuyển hết thay đổi sang Mirror); xem chi tiết ở bảng lịch sử đối soát.'
+  TAB-tq2:
+    type: TAB
+    id: TAB-tq2
+    children:
+    - HEADER-tq2-0
+    - ROW-tq2-1
+    - HEADER-tq2-2
+    - ROW-tq2-3
+    - HEADER-tq2-4
+    - TABS-tq2-5
+    - HEADER-tq2-6
+    - ROW-tq2-7
+    - ROW-tq2-note
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    meta:
+      text: 3. Giám sát đồng bộ & đối soát
+metadata:
+  color_scheme_domain: []
+  shared_label_colors: []
+  map_label_colors: {}
+  label_colors:
+    Đã có số định danh 12 số: '#2E9E6B'
+    Chỉ có CMND 9 số: '#D99B26'
+    Trống hoặc sai định dạng: '#C94A4A'
+    Nam: '#3B82F6'
+    Nữ: '#E07A8A'
+    Không rõ: '#475569'
+    Số công dân mắc lỗi: '#D96B43'
+    Tỷ lệ có lỗi: '#D96B43'
+    Thời gian xử lý (giây): '#1FA8C9'
+    MERGE (thêm / cập nhật): '#1f77b4'
+    DELETE (xóa khỏi C360): '#ff7f0e'
+    Số mã công dân thay đổi: '#2ca02c'
+  refresh_frequency: 60
+  timed_refresh_immune_slices: []
+  expanded_slices: {}
+  color_scheme: ''
+  cross_filters_enabled: true
+  filter_bar_orientation: HORIZONTAL
+  native_filter_configuration:
+  - id: NATIVE_FILTER-tq-tinh
+    name: Tỉnh / Thành phố
+    filterType: filter_select
+    type: NATIVE_FILTER
+    description: Chọn một hay nhiều tỉnh; để trống là toàn quốc.
+    targets:
+    - datasetUuid: b3c6a10c-67e3-5b94-b884-5dea1ef1c574
+      column:
+        name: TINH_HT
+    controlValues:
+      multiSelect: true
+      enableEmptyFilter: false
+      defaultToFirstItem: false
+      searchAllOptions: false
+      inverseSelection: false
+    defaultDataMask:
+      extraFormData: {}
+      filterState: {}
+      ownState: {}
+    cascadeParentIds: []
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded:
+      - 231
+      - 241
+      - 242
+      - 243
+      - 244
+      - 245
+      - 246
+      - 247
+      - 248
+      - 249
+  - id: NATIVE_FILTER-tq-giay-to
+    name: Loại giấy tờ
+    filterType: filter_select
+    type: NATIVE_FILTER
+    description: Áp dụng cho tab Thống kê nhân khẩu & định danh.
+    targets:
+    - datasetUuid: b3c6a10c-67e3-5b94-b884-5dea1ef1c574
+      column:
+        name: LOAI_GIAY_TO_HT
+    controlValues:
+      multiSelect: true
+      enableEmptyFilter: false
+      defaultToFirstItem: false
+      searchAllOptions: false
+      inverseSelection: false
+    defaultDataMask:
+      extraFormData: {}
+      filterState: {}
+      ownState: {}
+    cascadeParentIds: []
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded:
+      - 221
+      - 222
+      - 224
+      - 225
+      - 231
+      - 232
+      - 233
+      - 241
+      - 242
+      - 243
+      - 244
+      - 245
+      - 246
+      - 247
+      - 248
+      - 249
+  - id: NATIVE_FILTER-tq-song
+    name: Tình trạng sống
+    filterType: filter_select
+    type: NATIVE_FILTER
+    description: Áp dụng cho tab Thống kê nhân khẩu & định danh.
+    targets:
+    - datasetUuid: b3c6a10c-67e3-5b94-b884-5dea1ef1c574
+      column:
+        name: TINH_TRANG_SONG_HT
+    controlValues:
+      multiSelect: true
+      enableEmptyFilter: false
+      defaultToFirstItem: false
+      searchAllOptions: false
+      inverseSelection: false
+    defaultDataMask:
+      extraFormData: {}
+      filterState: {}
+      ownState: {}
+    cascadeParentIds: []
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded:
+      - 221
+      - 222
+      - 224
+      - 225
+      - 231
+      - 232
+      - 233
+      - 241
+      - 242
+      - 243
+      - 244
+      - 245
+      - 246
+      - 247
+      - 248
+      - 249
+  - id: NATIVE_FILTER-tq-thoi-gian
+    name: Khoảng thời gian
+    filterType: filter_time
+    type: NATIVE_FILTER
+    description: Áp dụng cho biểu đồ lô Near Real-time ở tab 3.
+    targets:
+    - {}
+    controlValues:
+      enableEmptyFilter: false
+    defaultDataMask:
+      extraFormData: {}
+      filterState: {}
+      ownState: {}
+    cascadeParentIds: []
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded:
+      - 201
+      - 204
+      - 205
+      - 206
+      - 211
+      - 212
+      - 213
+      - 214
+      - 221
+      - 222
+      - 224
+      - 225
+      - 231
+      - 232
+      - 233
+      - 241
+      - 242
+      - 244
+      - 249
+theme_uuid: null
+version: 1.0.0

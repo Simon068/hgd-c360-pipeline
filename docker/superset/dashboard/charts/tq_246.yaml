@@ -1,0 +1,79 @@
+slice_name: Khối lượng biến động mỗi phút (MERGE và DELETE)
+description: 'Cột: số người MERGE (thêm / cập nhật) và DELETE (xóa) trên C360, cộng các lô trong cùng phút. Đường: số mã công dân lấy ra từ hàng đợi. Chỉ hiện các phút có lô chạy.'
+certified_by: null
+certification_details: null
+viz_type: mixed_timeseries
+params:
+  viz_type: mixed_timeseries
+  x_axis: PHUT_HT
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(SO_MERGE)
+    hasCustomLabel: true
+    label: MERGE (thêm / cập nhật)
+  - expressionType: SQL
+    sqlExpression: SUM(SO_DELETE)
+    hasCustomLabel: true
+    label: DELETE (xóa khỏi C360)
+  metrics_b:
+  - expressionType: SQL
+    sqlExpression: SUM(SO_KHOA)
+    hasCustomLabel: true
+    label: Số mã công dân thay đổi
+  groupby: []
+  groupby_b: []
+  adhoc_filters:
+  - expressionType: SIMPLE
+    subject: LOAI
+    operator: ==
+    comparator: NEAR_REAL_TIME
+    clause: WHERE
+  - expressionType: SIMPLE
+    subject: PHUT
+    operator: TEMPORAL_RANGE
+    comparator: No filter
+    clause: WHERE
+  adhoc_filters_b:
+  - expressionType: SIMPLE
+    subject: LOAI
+    operator: ==
+    comparator: NEAR_REAL_TIME
+    clause: WHERE
+  - expressionType: SIMPLE
+    subject: PHUT
+    operator: TEMPORAL_RANGE
+    comparator: No filter
+    clause: WHERE
+  row_limit: 10000
+  row_limit_b: 10000
+  order_desc: true
+  order_desc_b: true
+  seriesType: bar
+  seriesTypeB: line
+  stack: true
+  stackB: false
+  area: false
+  areaB: false
+  show_value: false
+  show_valueB: false
+  markerEnabled: false
+  markerEnabledB: true
+  markerSizeB: 6
+  opacity: 0.9
+  opacityB: 1
+  yAxisIndex: 0
+  yAxisIndexB: 0
+  color_scheme: d3Category10
+  show_legend: true
+  legendOrientation: top
+  legendType: plain
+  zoomable: true
+  xAxisLabelRotation: 0
+  y_axis_format: ',d'
+  rich_tooltip: true
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 88d4e92a-79fb-532c-9d64-809ca8065829
+version: 1.0.0
+dataset_uuid: e5dd6487-21e3-4feb-9874-f4b49e4c29ea

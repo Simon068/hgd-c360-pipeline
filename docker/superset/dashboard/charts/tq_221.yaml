@@ -1,0 +1,25 @@
+slice_name: Số công dân kiểm tra
+description: Toàn bộ công dân trên C360 trong địa bàn đang chọn.
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  viz_type: big_number_total
+  metric:
+    expressionType: SQL
+    sqlExpression: SUM(CASE WHEN THU_TU = 0 THEN TONG_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Tổng số công dân
+  subtitle: Qua đủ 9 luật kiểm tra
+  header_font_size: 0.45
+  subtitle_font_size: 0.2
+  y_axis_format: ',d'
+  time_format: smart_date
+  force_timestamp_formatting: false
+  adhoc_filters: []
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 7b7f8715-4fe8-53b2-9dc3-edcec2bb3b01
+version: 1.0.0
+dataset_uuid: 0e9c7167-d352-5c1b-bfaf-42c17441ebc0
