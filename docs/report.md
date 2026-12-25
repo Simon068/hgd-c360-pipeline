@@ -39,7 +39,6 @@ Có cảnh báo nên ít nguy hiểm hơn, nhưng làm tỷ lệ lỗi cao hơn 
 | C360 | Nạp lại Mirror mà quên chạy Full Load C360 | C360 giữ kết quả cũ |
 | C360 | Một dòng gây lỗi khi ghi | Cả lô tối đa 5.000 dòng bị chặn, thử lại mỗi phút |
 | C360 | Full Load hỏng giữa chừng | Bảng C360 trống, luồng mỗi phút tạm dừng đến khi chạy lại |
-| Hạ tầng | Hết RAM | Container dừng đột ngột. Connect từng dừng với mã 137, chưa rõ nguyên nhân |
 
 Chưa có cảnh báo tự động và container dừng không tự bật lại, nên hiện phải kiểm tra bằng tay.
 
