@@ -1,0 +1,46 @@
+slice_name: Thời gian xử lý từng lô Near Real-time (giây)
+description: Mỗi điểm là 1 lô, xếp cách đều theo thứ tự chạy; rê chuột để xem giờ bắt đầu.
+certified_by: null
+certification_details: null
+viz_type: echarts_area
+params:
+  viz_type: echarts_area
+  x_axis: LO_HT
+  x_axis_sort: LO_HT
+  x_axis_sort_asc: true
+  metrics:
+  - expressionType: SQL
+    sqlExpression: MAX(THOI_GIAN_GIAY)
+    hasCustomLabel: true
+    label: Thời gian xử lý (giây)
+  adhoc_filters:
+  - expressionType: SIMPLE
+    subject: LOAI
+    operator: ==
+    comparator: NEAR_REAL_TIME
+    clause: WHERE
+  - expressionType: SIMPLE
+    subject: PHUT
+    operator: TEMPORAL_RANGE
+    comparator: No filter
+    clause: WHERE
+  groupby: []
+  row_limit: 10000
+  color_by_primary_axis: false
+  show_value: false
+  show_legend: false
+  zoomable: true
+  xAxisLabelRotation: 0
+  xAxisLabelInterval: auto
+  stack: null
+  opacity: 0.3
+  seriesType: smooth
+  markerEnabled: false
+  y_axis_format: ',.2f'
+  rich_tooltip: true
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 40ffb364-7269-5101-994a-13e5b05e845f
+version: 1.0.0
+dataset_uuid: e5dd6487-21e3-4feb-9874-f4b49e4c29ea

@@ -1,0 +1,66 @@
+slice_name: Lịch sử đối soát ba tầng (nguồn - Mirror - C360)
+description: Mỗi lần chạy thủ tục RECON_CHAY 1 dòng, mới nhất ở trên. Tổng độ lệch = lệch nguồn - Mirror theo tỉnh + lệch Mirror - C360 + mẫu nhiều hộ không khớp + còn sót; không tính độ trễ Mirror, nên lần Lệch chỉ vì Mirror chậm vẫn có tổng độ lệch 0.
+certified_by: null
+certification_details: null
+viz_type: table
+params:
+  viz_type: table
+  query_mode: raw
+  all_columns:
+  - BAT_DAU
+  - KET_QUA_HT
+  - SO_DONG_NGUON
+  - SO_DONG_MIRROR
+  - SO_CD_MIRROR
+  - SO_CD_C360
+  - DO_LECH
+  order_by_cols:
+  - '["ID", false]'
+  row_limit: 1000
+  page_length: 10
+  table_timestamp_format: '%d/%m/%Y %H:%M:%S'
+  show_cell_bars: false
+  server_pagination: false
+  column_config:
+    SO_DONG_NGUON:
+      d3NumberFormat: ',d'
+    SO_DONG_MIRROR:
+      d3NumberFormat: ',d'
+    SO_CD_MIRROR:
+      d3NumberFormat: ',d'
+    SO_CD_C360:
+      d3NumberFormat: ',d'
+    DO_LECH:
+      d3NumberFormat: ',d'
+  conditional_formatting:
+  - column: KET_QUA_HT
+    operator: containing
+    colorScheme: '#2E9E6B'
+    useGradient: false
+    toTextColor: true
+    targetValue: Khớp
+  - column: KET_QUA_HT
+    operator: containing
+    colorScheme: '#D96B43'
+    useGradient: false
+    toTextColor: true
+    targetValue: Lệch
+  - column: KET_QUA_HT
+    operator: containing
+    colorScheme: '#C94A4A'
+    useGradient: false
+    toTextColor: true
+    targetValue: Lỗi
+  - column: DO_LECH
+    operator: '>'
+    colorScheme: '#D96B43'
+    useGradient: false
+    toTextColor: true
+    targetValue: 0
+  adhoc_filters: []
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 9d195a45-3f34-5de0-9ed1-4df17a6cecdf
+version: 1.0.0
+dataset_uuid: 587bae0b-b151-531d-90b8-688aa00a9858

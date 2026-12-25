@@ -1,0 +1,25 @@
+slice_name: Có định danh 12 số
+description: Có số định danh 12 số hợp lệ.
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  viz_type: big_number_total
+  metric:
+    expressionType: SQL
+    sqlExpression: SUM(CASE WHEN LOAI_GIAY_TO = 'CO_DINH_DANH' THEN SO_NGUOI ELSE 0 END)
+    hasCustomLabel: true
+    label: Đã có số định danh 12 số
+  subtitle: Số định danh 12 số hợp lệ
+  header_font_size: 0.45
+  subtitle_font_size: 0.2
+  y_axis_format: ',d'
+  time_format: smart_date
+  force_timestamp_formatting: false
+  adhoc_filters: []
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 16577cb4-fecf-56a6-a250-2824a315b3bc
+version: 1.0.0
+dataset_uuid: b3c6a10c-67e3-5b94-b884-5dea1ef1c574

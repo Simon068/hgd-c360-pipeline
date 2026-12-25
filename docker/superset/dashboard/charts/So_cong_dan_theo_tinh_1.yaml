@@ -1,0 +1,32 @@
+slice_name: Số công dân theo tỉnh / thành phố
+description: Mỗi thanh là số công dân (số dòng C360, mỗi người 1 dòng) có địa chỉ thường trú ở tỉnh đó, theo danh mục địa bàn sau sáp nhập. Tỉnh đông dân nhất ở trên cùng. Chưa xác định là người không xác định được tỉnh.
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  x_axis: TINH_HT
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(SO_NGUOI)
+    hasCustomLabel: true
+    label: Số công dân
+  groupby: []
+  adhoc_filters: []
+  row_limit: 10000
+  orientation: horizontal
+  x_axis_sort: Số công dân
+  x_axis_sort_asc: true
+  color_by_primary_axis: false
+  show_value: true
+  show_legend: false
+  xAxisLabelInterval: 0
+  xAxisLabelRotation: 0
+  y_axis_format: ',d'
+  rich_tooltip: true
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 07833b59-9840-4e9d-aec2-9f5a737ab9c0
+version: 1.0.0
+dataset_uuid: 41b7cfc1-08da-4b86-b5d6-8b94fa168df1

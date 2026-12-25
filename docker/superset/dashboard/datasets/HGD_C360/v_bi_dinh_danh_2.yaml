@@ -1,7 +1,7 @@
 table_name: v_bi_dinh_danh
 main_dttm_col: null
 currency_code_column: null
-description: null
+description: Số công dân theo tỉnh và loại giấy tờ định danh (view DHUB.V_BI_DINH_DANH)
 default_endpoint: null
 offset: 0
 cache_timeout: null
@@ -29,7 +29,7 @@ metrics:
   warning_text: null
 columns:
 - column_name: TEN_TINH
-  verbose_name: null
+  verbose_name: Tỉnh / Thành phố
   is_dttm: false
   is_active: true
   type: VARCHAR(200 CHAR)
@@ -42,7 +42,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: LOAI_GIAY_TO
-  verbose_name: null
+  verbose_name: Loại giấy tờ (mã)
   is_dttm: false
   is_active: true
   type: VARCHAR(13 CHAR)
@@ -55,7 +55,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: MA_TINH
-  verbose_name: null
+  verbose_name: Mã tỉnh
   is_dttm: false
   is_active: true
   type: VARCHAR(16 CHAR)
@@ -68,7 +68,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: TY_LE
-  verbose_name: null
+  verbose_name: Tỷ lệ trong tỉnh (%)
   is_dttm: false
   is_active: true
   type: BINARY_DOUBLE
@@ -81,7 +81,7 @@ columns:
   datetime_format: null
   extra: null
 - column_name: SO_NGUOI
-  verbose_name: null
+  verbose_name: Số công dân
   is_dttm: false
   is_active: true
   type: NUMBER
@@ -90,6 +90,33 @@ columns:
   filterable: true
   expression: ''
   description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+# Cột tính toán: chỉ đổi mã loại giấy tờ sang nhãn hiển thị.
+- column_name: LOAI_GIAY_TO_HT
+  verbose_name: Loại giấy tờ
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "CASE LOAI_GIAY_TO WHEN 'CO_DINH_DANH' THEN 'Đã có số định danh 12 số' WHEN 'CHI_CMND_9_SO' THEN 'Chưa có: chỉ có CMND 9 số' ELSE 'Chưa có: trống' END"
+  description: Chưa có = chỉ có CMND 9 số hoặc trống (không có số hợp lệ)
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TINH_HT
+  verbose_name: Tỉnh / Thành phố
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(300)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: "CASE WHEN TEN_TINH = '(khong xac dinh)' THEN 'Chưa xác định' ELSE REGEXP_REPLACE(TEN_TINH, '^(Tỉnh|Thành phố) ', '') END"
+  description: Tên tỉnh bỏ chữ Tỉnh / Thành phố ở đầu để nhãn trục gọn
   python_date_format: null
   datetime_format: null
   extra: null

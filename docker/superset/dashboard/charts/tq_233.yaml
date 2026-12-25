@@ -1,0 +1,118 @@
+slice_name: Ma trận lỗi theo tỉnh / thành phố
+description: Số công dân mắc từng loại lỗi theo tỉnh, tỷ lệ có lỗi cao nhất ở trên; dòng Summary là tổng các tỉnh đang chọn. Ô tỷ lệ càng đỏ thì càng nhiều lỗi.
+certified_by: null
+certification_details: null
+viz_type: table
+params:
+  viz_type: table
+  query_mode: aggregate
+  groupby:
+  - TINH_HT
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN THU_TU = 0 THEN TONG_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Tổng số công dân
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN THU_TU = 0 THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Không mắc lỗi nào
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN THU_TU = 10 THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Có ít nhất 1 lỗi
+  - expressionType: SQL
+    sqlExpression: CAST(SUM(CASE WHEN THU_TU = 10 THEN SO_DONG ELSE 0 END) / NULLIF(SUM(CASE WHEN THU_TU = 0 THEN TONG_DONG ELSE 0 END), 0) AS BINARY_DOUBLE)
+    hasCustomLabel: true
+    label: Tỷ lệ có lỗi
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN CO_LOI = 'KHONG_SO_DINH_DANH' THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Thiếu số định danh
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN CO_LOI = 'TINH_LECH_XA' THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Tỉnh lệch xã
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN CO_LOI = 'XA_KHONG_MAP' THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Xã ngoài danh mục
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN CO_LOI = 'XA_MO_HO' THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Xã mơ hồ
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN CO_LOI = 'NGAY_SINH_LOI' THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Ngày sinh lỗi
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN CO_LOI = 'SDT_LOI' THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: SĐT lỗi
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN CO_LOI = 'DAN_TOC_KHONG_MAP' THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Dân tộc ngoài danh mục
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN CO_LOI = 'QUOC_TICH_KHONG_MAP' THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Quốc tịch ngoài danh mục
+  - expressionType: SQL
+    sqlExpression: SUM(CASE WHEN CO_LOI = 'TINH_KHONG_MAP' THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Có địa chỉ không xác định tỉnh
+  all_columns: []
+  percent_metrics: []
+  timeseries_limit_metric:
+    expressionType: SQL
+    sqlExpression: CAST(SUM(CASE WHEN THU_TU = 10 THEN SO_DONG ELSE 0 END) / NULLIF(SUM(CASE WHEN THU_TU = 0 THEN TONG_DONG ELSE 0 END), 0) AS BINARY_DOUBLE)
+    hasCustomLabel: true
+    label: Tỷ lệ có lỗi
+  order_desc: true
+  row_limit: 10000
+  server_pagination: false
+  show_totals: true
+  include_search: true
+  page_length: 0
+  show_cell_bars: false
+  column_config:
+    Tổng số công dân:
+      d3NumberFormat: ',d'
+    Không mắc lỗi nào:
+      d3NumberFormat: ',d'
+    Có ít nhất 1 lỗi:
+      d3NumberFormat: ',d'
+    Tỷ lệ có lỗi:
+      d3NumberFormat: .2%
+    Thiếu số định danh:
+      d3NumberFormat: ',d'
+    Tỉnh lệch xã:
+      d3NumberFormat: ',d'
+    Xã ngoài danh mục:
+      d3NumberFormat: ',d'
+    Xã mơ hồ:
+      d3NumberFormat: ',d'
+    Ngày sinh lỗi:
+      d3NumberFormat: ',d'
+    SĐT lỗi:
+      d3NumberFormat: ',d'
+    Dân tộc ngoài danh mục:
+      d3NumberFormat: ',d'
+    Quốc tịch ngoài danh mục:
+      d3NumberFormat: ',d'
+    Có địa chỉ không xác định tỉnh:
+      d3NumberFormat: ',d'
+  conditional_formatting:
+  - column: Tỷ lệ có lỗi
+    operator: None
+    colorScheme: '#C94A4A'
+    useGradient: true
+    toTextColor: false
+  table_timestamp_format: smart_date
+  adhoc_filters: []
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: a965aacb-405e-5b13-99e9-82eb1b9714c7
+version: 1.0.0
+dataset_uuid: 0e9c7167-d352-5c1b-bfaf-42c17441ebc0

@@ -1,4 +1,4 @@
-dashboard_title: HGD C360
+dashboard_title: Báo cáo Hộ gia đình – Nhân khẩu (C360)
 description: null
 css: null
 slug: null
@@ -26,6 +26,7 @@ position:
     type: TAB
     id: TAB-0
     children:
+    - ROW-0-intro
     - ROW-0-0
     - ROW-0-1
     - ROW-0-2
@@ -33,13 +34,45 @@ position:
     - ROOT_ID
     - TABS-main
     meta:
-      text: N1 - Nhan khau & dinh danh
+      text: 1. Nhân khẩu & định danh
+  ROW-0-intro:
+    type: ROW
+    id: ROW-0-intro
+    children:
+    - MARKDOWN-0
+    parents:
+    - ROOT_ID
+    - TABS-main
+    - TAB-0
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  MARKDOWN-0:
+    type: MARKDOWN
+    id: MARKDOWN-0
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-main
+    - TAB-0
+    - ROW-0-intro
+    meta:
+      width: 12
+      height: 33
+      code: |-
+        ### Nhân khẩu và định danh
+        Mỗi công dân được đếm 1 lần; địa bàn theo danh mục tỉnh, xã sau sáp nhập. Ô **Tỉnh / Thành phố** trên thanh lọc dùng để xem riêng một hay vài tỉnh (áp dụng cho tab này và biểu đồ so sánh tỷ lệ lỗi giữa các tỉnh ở tab 2); để trống là toàn quốc. Rê chuột lên biểu đồ để xem số chính xác.
+
+        - **Số công dân theo tỉnh**: tỉnh đông nhất ở trên cùng.
+        - **Đã có / chưa có số định danh**: mỗi thanh là 100% công dân của 1 tỉnh. "Chưa có: để trống" gồm cả số giấy tờ sai định dạng.
+        - **Nhóm tuổi và giới tính**: tuổi = năm hiện tại trừ năm sinh; "Không rõ" là người không có ngày sinh hợp lệ.
+        - **Bảng xã / phường**: gõ tên xã vào ô Search để tìm.
+        - **Chưa xác định**: mã tỉnh / mã xã không có trong danh mục, hoặc xã cũ tách về nhiều xã mới nên không tự chọn được xã.
   ROW-0-0:
     type: ROW
     id: ROW-0-0
     children:
     - CHART-1
-    - CHART-3
+    - CHART-5
     parents:
     - ROOT_ID
     - TABS-main
@@ -57,12 +90,13 @@ position:
     - ROW-0-0
     meta:
       chartId: 1
+      uuid: 07833b59-9840-4e9d-aec2-9f5a737ab9c0
       width: 6
-      height: 60
-      sliceName: N1 - So nguoi theo tinh
-  CHART-3:
+      height: 90
+      sliceName: Số công dân theo tỉnh / thành phố
+  CHART-5:
     type: CHART
-    id: CHART-3
+    id: CHART-5
     children: []
     parents:
     - ROOT_ID
@@ -70,16 +104,17 @@ position:
     - TAB-0
     - ROW-0-0
     meta:
-      chartId: 3
+      chartId: 5
+      uuid: e6ed38e4-e9d7-49f5-a0af-8781a62917bb
       width: 6
-      height: 60
-      sliceName: N1 - Tinh trang song
+      height: 90
+      sliceName: Tỷ lệ đã có / chưa có số định danh 12 số theo tỉnh
   ROW-0-1:
     type: ROW
     id: ROW-0-1
     children:
     - CHART-2
-    - CHART-5
+    - CHART-3
     parents:
     - ROOT_ID
     - TABS-main
@@ -97,12 +132,13 @@ position:
     - ROW-0-1
     meta:
       chartId: 2
-      width: 6
+      uuid: cd6c5b9a-11db-4baa-b2ff-d148b326adfd
+      width: 8
       height: 60
-      sliceName: N1 - Nhom tuoi theo gioi tinh
-  CHART-5:
+      sliceName: Số công dân theo nhóm tuổi và giới tính
+  CHART-3:
     type: CHART
-    id: CHART-5
+    id: CHART-3
     children: []
     parents:
     - ROOT_ID
@@ -110,10 +146,11 @@ position:
     - TAB-0
     - ROW-0-1
     meta:
-      chartId: 5
-      width: 6
+      chartId: 3
+      uuid: e2af1122-8814-4963-a185-cd87ccd0a002
+      width: 4
       height: 60
-      sliceName: N1 - Ty le dinh danh theo tinh
+      sliceName: Còn sống và đã mất
   ROW-0-2:
     type: ROW
     id: ROW-0-2
@@ -136,46 +173,62 @@ position:
     - ROW-0-2
     meta:
       chartId: 4
+      uuid: 39bcf396-8f2b-4288-b010-54f603621693
       width: 12
-      height: 60
-      sliceName: N1 - So nguoi theo xa
+      height: 70
+      sliceName: Số công dân theo xã / phường (sau sáp nhập)
   TAB-1:
     type: TAB
     id: TAB-1
     children:
+    - ROW-1-intro
     - ROW-1-0
-    - ROW-1-1
     parents:
     - ROOT_ID
     - TABS-main
     meta:
-      text: N2 - Chat luong du lieu
-  ROW-1-0:
+      text: 2. Chất lượng dữ liệu
+  ROW-1-intro:
     type: ROW
-    id: ROW-1-0
+    id: ROW-1-intro
     children:
-    - CHART-8
-    - CHART-6
+    - MARKDOWN-1
     parents:
     - ROOT_ID
     - TABS-main
     - TAB-1
     meta:
       background: BACKGROUND_TRANSPARENT
-  CHART-8:
-    type: CHART
-    id: CHART-8
+  MARKDOWN-1:
+    type: MARKDOWN
+    id: MARKDOWN-1
     children: []
     parents:
     - ROOT_ID
     - TABS-main
     - TAB-1
-    - ROW-1-0
+    - ROW-1-intro
     meta:
-      chartId: 8
-      width: 6
-      height: 60
-      sliceName: N2 - Ty le dong sach (%)
+      width: 12
+      height: 24
+      code: |-
+        ### Chất lượng dữ liệu
+        Mỗi lỗi phát hiện khi chuẩn hóa được ghi lại cho từng công dân. Một công dân có thể mắc nhiều lỗi cùng lúc, nên cộng số lượng các loại lỗi sẽ lớn hơn số công dân có lỗi.
+
+        - **Từng loại lỗi**: tính trên toàn quốc, ô lọc tỉnh không áp dụng. Số ở cuối thanh là số công dân mắc lỗi, % cạnh tên lỗi là tỷ lệ trên tổng số công dân.
+        - **So sánh giữa các tỉnh**: tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh, tỉnh nhiều lỗi nhất ở trên cùng. "Chưa xác định" luôn 100% vì không xác định được tỉnh cũng là 1 lỗi.
+  ROW-1-0:
+    type: ROW
+    id: ROW-1-0
+    children:
+    - CHART-6
+    - CHART-9
+    parents:
+    - ROOT_ID
+    - TABS-main
+    - TAB-1
+    meta:
+      background: BACKGROUND_TRANSPARENT
   CHART-6:
     type: CHART
     id: CHART-6
@@ -187,35 +240,10 @@ position:
     - ROW-1-0
     meta:
       chartId: 6
+      uuid: 15dccda6-d4ea-47a6-aae0-d9ec25c5e968
       width: 6
-      height: 60
-      sliceName: N2 - So dong theo co loi
-  ROW-1-1:
-    type: ROW
-    id: ROW-1-1
-    children:
-    - CHART-7
-    - CHART-9
-    parents:
-    - ROOT_ID
-    - TABS-main
-    - TAB-1
-    meta:
-      background: BACKGROUND_TRANSPARENT
-  CHART-7:
-    type: CHART
-    id: CHART-7
-    children: []
-    parents:
-    - ROOT_ID
-    - TABS-main
-    - TAB-1
-    - ROW-1-1
-    meta:
-      chartId: 7
-      width: 6
-      height: 60
-      sliceName: N2 - Bang co loi (so dong, ty le %)
+      height: 90
+      sliceName: Số lượng và tỷ lệ công dân mắc từng loại lỗi (toàn quốc)
   CHART-9:
     type: CHART
     id: CHART-9
@@ -224,16 +252,18 @@ position:
     - ROOT_ID
     - TABS-main
     - TAB-1
-    - ROW-1-1
+    - ROW-1-0
     meta:
       chartId: 9
+      uuid: 872aa6f8-1782-4bb7-8dcb-270d08031017
       width: 6
-      height: 60
-      sliceName: N2 - Ty le loi theo tinh (%)
+      height: 90
+      sliceName: So sánh tỷ lệ công dân có lỗi giữa các tỉnh
   TAB-2:
     type: TAB
     id: TAB-2
     children:
+    - ROW-2-intro
     - ROW-2-0
     - ROW-2-1
     - ROW-2-2
@@ -241,13 +271,42 @@ position:
     - ROOT_ID
     - TABS-main
     meta:
-      text: N3 - Giam sat dong bo
+      text: 3. Giám sát đồng bộ
+  ROW-2-intro:
+    type: ROW
+    id: ROW-2-intro
+    children:
+    - MARKDOWN-2
+    parents:
+    - ROOT_ID
+    - TABS-main
+    - TAB-2
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  MARKDOWN-2:
+    type: MARKDOWN
+    id: MARKDOWN-2
+    children: []
+    parents:
+    - ROOT_ID
+    - TABS-main
+    - TAB-2
+    - ROW-2-intro
+    meta:
+      width: 12
+      height: 27
+      code: |-
+        ### Giám sát đồng bộ
+        Mỗi phút job Near Real-time lấy các mã công dân thay đổi ở nguồn ra khỏi hàng đợi, rồi MERGE (thêm / cập nhật) hoặc DELETE (xóa) trên C360. Phút không có thay đổi thì không có lô. Ô lọc tỉnh không áp dụng cho tab này. Kéo hai đầu thanh trượt dưới biểu đồ để phóng to một khoảng thời gian.
+
+        - **Theo từng phút**: cộng các lô trong cùng 1 phút; phút không có lô tính là 0.
+        - **Thời gian xử lý**: mỗi điểm trên đường là 1 lô, các lô xếp cách đều theo thứ tự chạy (không theo khoảng cách thời gian thật); rê chuột lên điểm để xem giờ bắt đầu và số giây.
+        - **Các lô bị lỗi**: lô lỗi được hoàn tác, mã công dân vẫn nằm trong hàng đợi và được xử lý lại ở lô sau. Bảng trống là chưa có lô nào lỗi.
   ROW-2-0:
     type: ROW
     id: ROW-2-0
     children:
     - CHART-10
-    - CHART-11
     parents:
     - ROOT_ID
     - TABS-main
@@ -265,9 +324,21 @@ position:
     - ROW-2-0
     meta:
       chartId: 10
-      width: 6
+      uuid: 2777653b-1a7d-4e4e-a432-d36db5192140
+      width: 12
       height: 60
-      sliceName: N3 - Lo Near Real-time theo phut
+      sliceName: Số mã công dân thay đổi, MERGE và DELETE theo từng phút
+  ROW-2-1:
+    type: ROW
+    id: ROW-2-1
+    children:
+    - CHART-11
+    parents:
+    - ROOT_ID
+    - TABS-main
+    - TAB-2
+    meta:
+      background: BACKGROUND_TRANSPARENT
   CHART-11:
     type: CHART
     id: CHART-11
@@ -276,37 +347,13 @@ position:
     - ROOT_ID
     - TABS-main
     - TAB-2
-    - ROW-2-0
-    meta:
-      chartId: 11
-      width: 6
-      height: 60
-      sliceName: N3 - Thoi gian xu ly moi lo (giay)
-  ROW-2-1:
-    type: ROW
-    id: ROW-2-1
-    children:
-    - CHART-12
-    parents:
-    - ROOT_ID
-    - TABS-main
-    - TAB-2
-    meta:
-      background: BACKGROUND_TRANSPARENT
-  CHART-12:
-    type: CHART
-    id: CHART-12
-    children: []
-    parents:
-    - ROOT_ID
-    - TABS-main
-    - TAB-2
     - ROW-2-1
     meta:
-      chartId: 12
+      chartId: 11
+      uuid: 37650e21-74d1-4f72-85c0-53cce43fc053
       width: 12
-      height: 60
-      sliceName: N3 - Lich su cac lo
+      height: 55
+      sliceName: Thời gian xử lý từng lô Near Real-time (giây)
   ROW-2-2:
     type: ROW
     id: ROW-2-2
@@ -329,148 +376,62 @@ position:
     - ROW-2-2
     meta:
       chartId: 13
-      width: 12
-      height: 60
-      sliceName: N3 - Cac lo loi
-  CHART-OGD4O1GJ:
-    children: []
-    id: CHART-OGD4O1GJ
-    meta:
-      chartId: 8
-      height: 50
-      sliceName: N2 - Ty le dong sach (%)
-      uuid: 301807c6-cf88-46f8-ba70-251e0db24e11
-      width: 4
-    type: CHART
-  CHART-9OET20LP:
-    children: []
-    id: CHART-9OET20LP
-    meta:
-      chartId: 10
-      height: 50
-      sliceName: N3 - Lo Near Real-time theo phut
-      uuid: 2777653b-1a7d-4e4e-a432-d36db5192140
-      width: 4
-    type: CHART
-  CHART-AQ81W6B0:
-    children: []
-    id: CHART-AQ81W6B0
-    meta:
-      chartId: 3
-      height: 50
-      sliceName: N1 - Tinh trang song
-      uuid: e2af1122-8814-4963-a185-cd87ccd0a002
-      width: 4
-    type: CHART
-  CHART-3XBSHLU9:
-    children: []
-    id: CHART-3XBSHLU9
-    meta:
-      chartId: 4
-      height: 50
-      sliceName: N1 - So nguoi theo xa
-      uuid: 39bcf396-8f2b-4288-b010-54f603621693
-      width: 4
-    type: CHART
-  CHART-HX2DPRIK:
-    children: []
-    id: CHART-HX2DPRIK
-    meta:
-      chartId: 1
-      height: 50
-      sliceName: N1 - So nguoi theo tinh
-      uuid: 07833b59-9840-4e9d-aec2-9f5a737ab9c0
-      width: 4
-    type: CHART
-  CHART-QTZED0AB:
-    children: []
-    id: CHART-QTZED0AB
-    meta:
-      chartId: 12
-      height: 50
-      sliceName: N3 - Lich su cac lo
-      uuid: b9ec4cb6-fdfb-416c-ba78-9c91e49c38bd
-      width: 4
-    type: CHART
-  CHART-I7C2L44L:
-    children: []
-    id: CHART-I7C2L44L
-    meta:
-      chartId: 7
-      height: 50
-      sliceName: N2 - Bang co loi (so dong, ty le %)
-      uuid: fb9eeaff-19c4-4d57-a013-1ae53097fcd9
-      width: 4
-    type: CHART
-  CHART-LVHFN1EF:
-    children: []
-    id: CHART-LVHFN1EF
-    meta:
-      chartId: 13
-      height: 50
-      sliceName: N3 - Cac lo loi
       uuid: a922315b-8a4b-4f14-9202-a8b320ab6ca1
-      width: 4
-    type: CHART
-  CHART-M67AG66Y:
-    children: []
-    id: CHART-M67AG66Y
-    meta:
-      chartId: 11
-      height: 50
-      sliceName: N3 - Thoi gian xu ly moi lo (giay)
-      uuid: 37650e21-74d1-4f72-85c0-53cce43fc053
-      width: 4
-    type: CHART
-  CHART-19GHHC4G:
-    children: []
-    id: CHART-19GHHC4G
-    meta:
-      chartId: 2
-      height: 50
-      sliceName: N1 - Nhom tuoi theo gioi tinh
-      uuid: cd6c5b9a-11db-4baa-b2ff-d148b326adfd
-      width: 4
-    type: CHART
-  CHART-W60SHYNV:
-    children: []
-    id: CHART-W60SHYNV
-    meta:
-      chartId: 9
-      height: 50
-      sliceName: N2 - Ty le loi theo tinh (%)
-      uuid: 872aa6f8-1782-4bb7-8dcb-270d08031017
-      width: 4
-    type: CHART
-  CHART-8H7G3MGV:
-    children: []
-    id: CHART-8H7G3MGV
-    meta:
-      chartId: 5
-      height: 50
-      sliceName: N1 - Ty le dinh danh theo tinh
-      uuid: e6ed38e4-e9d7-49f5-a0af-8781a62917bb
-      width: 4
-    type: CHART
-  CHART-IVUT9J1W:
-    children: []
-    id: CHART-IVUT9J1W
-    meta:
-      chartId: 6
-      height: 50
-      sliceName: N2 - So dong theo co loi
-      uuid: 15dccda6-d4ea-47a6-aae0-d9ec25c5e968
-      width: 4
-    type: CHART
+      width: 12
+      height: 35
+      sliceName: Các lô Near Real-time bị lỗi (bảng trống là chưa có lô nào lỗi)
 metadata:
   color_scheme_domain: []
   shared_label_colors: []
   map_label_colors: {}
-  label_colors: {}
+  label_colors:
+    Số công dân: '#257de0'
+    Tỷ lệ có lỗi: '#257de0'
+    Thời gian xử lý (giây): '#257de0'
+    Nam: '#257de0'
+    Nữ: '#f47230'
+    Còn sống: '#257de0'
+    Đã mất: '#f47230'
+    Đã có số định danh 12 số: '#257de0'
+    'Chưa có: chỉ CMND 9 số': '#f47230'
+    'Chưa có: để trống': '#00b894'
+    Số mã công dân thay đổi: '#257de0'
+    MERGE (thêm / cập nhật): '#f47230'
+    DELETE (xóa khỏi C360): '#00b894'
   refresh_frequency: 60
   timed_refresh_immune_slices: []
   expanded_slices: {}
   color_scheme: ''
   cross_filters_enabled: true
+  filter_bar_orientation: HORIZONTAL
+  native_filter_configuration:
+  - id: NATIVE_FILTER-tinh
+    name: Tỉnh / Thành phố
+    filterType: filter_select
+    type: NATIVE_FILTER
+    description: Chọn một hay nhiều tỉnh; để trống là xem toàn quốc.
+    targets:
+    - datasetUuid: 41b7cfc1-08da-4b86-b5d6-8b94fa168df1
+      column:
+        name: TEN_TINH
+    controlValues:
+      multiSelect: true
+      enableEmptyFilter: false
+      defaultToFirstItem: false
+      searchAllOptions: false
+      inverseSelection: false
+    defaultDataMask:
+      extraFormData: {}
+      filterState: {}
+      ownState: {}
+    cascadeParentIds: []
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded:
+      - 6
+      - 10
+      - 11
+      - 13
 theme_uuid: null
 version: 1.0.0
