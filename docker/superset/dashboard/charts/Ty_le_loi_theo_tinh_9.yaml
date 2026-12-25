@@ -1,0 +1,32 @@
+slice_name: So sánh tỷ lệ công dân có lỗi giữa các tỉnh
+description: Tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh; tỉnh nhiều dữ liệu bẩn nhất ở trên cùng. Chưa xác định luôn 100% vì không xác định được tỉnh cũng là 1 lỗi.
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  x_axis: TINH_HT
+  groupby: []
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(TY_LE_LOI) / 100
+    hasCustomLabel: true
+    label: Tỷ lệ có lỗi
+  adhoc_filters: []
+  row_limit: 10000
+  orientation: horizontal
+  x_axis_sort: Tỷ lệ có lỗi
+  x_axis_sort_asc: true
+  color_by_primary_axis: false
+  show_value: true
+  show_legend: false
+  xAxisLabelInterval: 0
+  xAxisLabelRotation: 0
+  y_axis_format: .1%
+  rich_tooltip: true
+  datasource: 4__table
+query_context: null
+cache_timeout: null
+uuid: 872aa6f8-1782-4bb7-8dcb-270d08031017
+version: 1.0.0
+dataset_uuid: 9cf74960-892f-4b28-ada7-572599810bf2

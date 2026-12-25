@@ -1,5 +1,5 @@
-slice_name: N3 - Cac lo loi
-description: null
+slice_name: Các lô Near Real-time bị lỗi (bảng trống là chưa có lô nào lỗi)
+description: Lô bị lỗi thì dữ liệu của lô được hoàn tác, mã công dân vẫn nằm trong hàng đợi và được xử lý lại ở lô sau; cột Nội dung lỗi ghi thông báo lỗi của Oracle.
 certified_by: null
 certification_details: null
 viz_type: table
@@ -8,9 +8,6 @@ params:
   query_mode: raw
   all_columns:
   - BAT_DAU
-  - KET_THUC
-  - LOAI
-  - SO_KHOA
   - LOI
   order_by_cols:
   - '["BAT_DAU", false]'
@@ -20,7 +17,14 @@ params:
     operator: ==
     comparator: LOI
     clause: WHERE
+  - expressionType: SIMPLE
+    subject: LOAI
+    operator: ==
+    comparator: NEAR_REAL_TIME
+    clause: WHERE
   row_limit: 1000
+  table_timestamp_format: '%d/%m/%Y %H:%M:%S'
+  show_cell_bars: false
   datasource: 5__table
 query_context: null
 cache_timeout: null

@@ -1,0 +1,25 @@
+slice_name: Có lỗi
+description: Công dân mắc ít nhất 1 lỗi.
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  viz_type: big_number_total
+  metric:
+    expressionType: SQL
+    sqlExpression: SUM(CASE WHEN THU_TU = 10 THEN SO_DONG ELSE 0 END)
+    hasCustomLabel: true
+    label: Có ít nhất 1 lỗi
+  subtitle: Mắc ít nhất 1 lỗi
+  header_font_size: 0.45
+  subtitle_font_size: 0.2
+  y_axis_format: ',d'
+  time_format: smart_date
+  force_timestamp_formatting: false
+  adhoc_filters: []
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: c3608651-a77b-5d94-9cd0-ee7f57cff662
+version: 1.0.0
+dataset_uuid: 0e9c7167-d352-5c1b-bfaf-42c17441ebc0

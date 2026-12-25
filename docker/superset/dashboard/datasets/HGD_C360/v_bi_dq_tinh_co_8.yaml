@@ -1,0 +1,136 @@
+table_name: v_bi_dq_tinh_co
+main_dttm_col: null
+currency_code_column: null
+description: Số công dân mắc từng cờ lỗi theo tỉnh (view DHUB.V_BI_DQ_TINH_CO)
+default_endpoint: null
+offset: 0
+cache_timeout: null
+catalog: null
+schema: dhub
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+folders: null
+uuid: 0e9c7167-d352-5c1b-bfaf-42c17441ebc0
+metrics:
+- metric_name: count
+  verbose_name: COUNT(*)
+  metric_type: count
+  expression: COUNT(*)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+columns:
+- column_name: MA_TINH
+  verbose_name: Mã tỉnh
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TEN_TINH
+  verbose_name: Tỉnh / Thành phố (tên gốc)
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: CO_LOI
+  verbose_name: Mã cờ
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: THU_TU
+  verbose_name: Thứ tự
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_DONG
+  verbose_name: Số công dân
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TONG_DONG
+  verbose_name: Tổng số công dân của tỉnh
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TINH_HT
+  verbose_name: Tỉnh / Thành phố
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(200)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: CASE WHEN TEN_TINH = '(khong xac dinh)' THEN 'Chưa xác định' ELSE REGEXP_REPLACE(TEN_TINH, '^(Tỉnh|Thành phố) ', '') END
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: CO_LOI_HT
+  verbose_name: Loại lỗi
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(200)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: CASE CO_LOI WHEN 'SACH_HOAN_TOAN' THEN 'Không mắc lỗi nào' WHEN 'CO_IT_NHAT_1_LOI' THEN 'Có ít nhất 1 lỗi' WHEN 'TINH_KHONG_MAP' THEN 'Không xác định được tỉnh' WHEN 'XA_KHONG_MAP' THEN 'Mã xã không có trong danh mục' WHEN 'XA_MO_HO' THEN 'Xã cũ tách về nhiều xã mới' WHEN 'TINH_LECH_XA' THEN 'Tỉnh khai báo khác tỉnh của xã' WHEN 'NGAY_SINH_LOI' THEN 'Ngày sinh sai hoặc trống' WHEN 'SDT_LOI' THEN 'Số điện thoại sai hoặc trống' WHEN 'KHONG_SO_DINH_DANH' THEN 'Không có số định danh 12 số' WHEN 'QUOC_TICH_KHONG_MAP' THEN 'Quốc tịch không có trong danh mục' WHEN 'DAN_TOC_KHONG_MAP' THEN 'Dân tộc không có trong danh mục' ELSE 'Lỗi khác' END
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+version: 1.0.0
+database_uuid: a05370d0-20f7-4557-a868-a1d8c2ce2484

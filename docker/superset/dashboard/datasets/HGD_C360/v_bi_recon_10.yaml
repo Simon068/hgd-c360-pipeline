@@ -1,0 +1,318 @@
+table_name: v_bi_recon
+main_dttm_col: BAT_DAU
+currency_code_column: null
+description: Lịch sử đối soát nguồn - Mirror - C360, mỗi lần chạy 1 dòng (view DHUB.V_BI_RECON)
+default_endpoint: null
+offset: 0
+cache_timeout: null
+catalog: null
+schema: dhub
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+folders: null
+uuid: 587bae0b-b151-531d-90b8-688aa00a9858
+metrics:
+- metric_name: count
+  verbose_name: COUNT(*)
+  metric_type: count
+  expression: COUNT(*)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+columns:
+- column_name: ID
+  verbose_name: Lần chạy
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: BAT_DAU
+  verbose_name: Thời điểm chạy
+  is_dttm: true
+  is_active: true
+  type: DATE
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: KET_THUC
+  verbose_name: Kết thúc
+  is_dttm: true
+  is_active: true
+  type: DATE
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: THOI_GIAN_GIAY
+  verbose_name: Thời lượng (giây)
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: KET_QUA
+  verbose_name: Kết quả (mã)
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: LOI
+  verbose_name: Lỗi khi chạy
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(2000 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_DONG_NGUON
+  verbose_name: Số dòng nguồn
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_DONG_MIRROR
+  verbose_name: Số dòng Mirror
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: LECH_NGUON_MIRROR
+  verbose_name: Lệch nguồn - Mirror
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_TINH_LECH
+  verbose_name: Số mã tỉnh lệch
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: DO_TRE_GIAY
+  verbose_name: Mirror chậm hơn nguồn (giây)
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_CD_MIRROR
+  verbose_name: Công dân hợp lệ trên Mirror
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_CD_C360
+  verbose_name: Công dân trên C360
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_MAU
+  verbose_name: Số mẫu nhiều hộ
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_MAU_KHOP
+  verbose_name: Số mẫu khớp
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_CON_SOT
+  verbose_name: Còn sót trên C360
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TY_LE_SACH
+  verbose_name: Tỷ lệ sạch (%)
+  is_dttm: false
+  is_active: true
+  type: BINARY_DOUBLE
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_KIEM_TRA_LECH
+  verbose_name: Số kiểm tra lệch
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: DO_LECH
+  verbose_name: Tổng độ lệch
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: KET_QUA_HT
+  verbose_name: Kết quả
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: CASE KET_QUA WHEN 'DAT' THEN 'Khớp' WHEN 'LECH' THEN 'Lệch' WHEN 'LOI' THEN 'Lỗi khi chạy' END
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: MAU_HT
+  verbose_name: Mẫu nhiều hộ khớp
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: CASE WHEN SO_MAU IS NULL THEN '-' ELSE TO_CHAR(SO_MAU_KHOP) || ' / ' || TO_CHAR(SO_MAU) END
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: LOI_HT
+  verbose_name: Lỗi khi chạy
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(2000)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: NVL(LOI, '-')
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+version: 1.0.0
+database_uuid: a05370d0-20f7-4557-a868-a1d8c2ce2484

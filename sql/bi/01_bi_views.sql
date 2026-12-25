@@ -112,7 +112,7 @@ SELECT ID, LOAI, BAT_DAU, KET_THUC,
        LOI
 FROM   DHUB.C360_SYNC_LOG;
 
--- User BI chỉ đọc được 5 view này.
+-- Quyền SELECT cho user BI trên 5 view của file này; 4 view bổ sung cấp ở 02_bi_views_bo_sung.sql.
 GRANT SELECT ON DHUB.V_BI_NHAN_KHAU TO &1;
 GRANT SELECT ON DHUB.V_BI_DINH_DANH TO &1;
 GRANT SELECT ON DHUB.V_BI_DQ_CO     TO &1;

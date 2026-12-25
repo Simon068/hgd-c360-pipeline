@@ -1,24 +1,29 @@
-slice_name: N1 - Tinh trang song
-description: null
+slice_name: Còn sống và đã mất
+description: Số công dân còn sống và đã mất, kèm tỷ lệ %.
 certified_by: null
 certification_details: null
 viz_type: pie
 params:
   viz_type: pie
   groupby:
-  - TINH_TRANG_SONG
+  - TINH_TRANG_SONG_HT
   metric:
     expressionType: SIMPLE
     column:
       column_name: SO_NGUOI
     aggregate: SUM
-    label: SUM(SO_NGUOI)
+    hasCustomLabel: true
+    label: Số công dân
   adhoc_filters: []
   row_limit: 100
+  donut: true
+  labels_outside: true
   show_labels: true
+  show_labels_threshold: 0
   label_type: key_value_percent
   number_format: ',d'
   show_legend: true
+  legendOrientation: top
   datasource: 1__table
 query_context: null
 cache_timeout: null
