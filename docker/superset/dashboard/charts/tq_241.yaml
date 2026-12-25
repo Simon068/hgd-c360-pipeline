@@ -1,0 +1,32 @@
+slice_name: Chờ đồng bộ (hàng đợi)
+description: Mã công dân khác nhau đang nằm trong hàng đợi Near Real-time.
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  viz_type: big_number_total
+  metric:
+    expressionType: SQL
+    sqlExpression: MAX(SO_MA_CHO)
+    hasCustomLabel: true
+    label: Mã công dân đang chờ
+  subtitle: Mã công dân chưa đưa lên C360
+  header_font_size: 0.45
+  subtitle_font_size: 0.2
+  y_axis_format: ',d'
+  time_format: smart_date
+  force_timestamp_formatting: false
+  conditional_formatting:
+  - column: Mã công dân đang chờ
+    operator: '>'
+    colorScheme: '#D99B26'
+    useGradient: false
+    toTextColor: false
+    targetValue: 0
+  adhoc_filters: []
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 3374dc3b-44a0-545b-8915-1ec520318b5f
+version: 1.0.0
+dataset_uuid: 04c27453-5c7b-5c9a-82e4-94e40e14fa13

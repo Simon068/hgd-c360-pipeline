@@ -1,0 +1,39 @@
+slice_name: Số công dân theo xã / phường (sau sáp nhập)
+description: Chọn tỉnh ở ô lọc phía trên để chỉ xem các xã của tỉnh đó, gõ vào ô Search để tìm theo tên xã. Xã Chưa xác định gồm người có mã xã không có trong danh mục và người ở xã cũ tách về nhiều xã mới.
+certified_by: null
+certification_details: null
+viz_type: table
+params:
+  viz_type: table
+  query_mode: aggregate
+  groupby:
+  - TINH_HT
+  - XA_HT
+  metrics:
+  - expressionType: SIMPLE
+    column:
+      column_name: SO_NGUOI
+    aggregate: SUM
+    hasCustomLabel: true
+    label: Số công dân
+  timeseries_limit_metric:
+    expressionType: SIMPLE
+    column:
+      column_name: SO_NGUOI
+    aggregate: SUM
+    hasCustomLabel: true
+    label: Số công dân
+  order_desc: true
+  adhoc_filters: []
+  row_limit: 10000
+  include_search: true
+  page_length: 20
+  column_config:
+    Số công dân:
+      d3NumberFormat: ',d'
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 39bcf396-8f2b-4288-b010-54f603621693
+version: 1.0.0
+dataset_uuid: 41b7cfc1-08da-4b86-b5d6-8b94fa168df1

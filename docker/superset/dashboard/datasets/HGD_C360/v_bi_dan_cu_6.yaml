@@ -1,0 +1,227 @@
+table_name: v_bi_dan_cu
+main_dttm_col: null
+currency_code_column: null
+description: Số công dân theo xã, nhóm tuổi, giới tính, tình trạng sống, loại giấy tờ (view DHUB.V_BI_DAN_CU)
+default_endpoint: null
+offset: 0
+cache_timeout: null
+catalog: null
+schema: dhub
+sql: null
+params: null
+template_params: null
+filter_select_enabled: true
+fetch_values_predicate: null
+extra: null
+normalize_columns: false
+always_filter_main_dttm: false
+folders: null
+uuid: b3c6a10c-67e3-5b94-b884-5dea1ef1c574
+metrics:
+- metric_name: count
+  verbose_name: COUNT(*)
+  metric_type: count
+  expression: COUNT(*)
+  description: null
+  d3format: null
+  currency: null
+  extra: null
+  warning_text: null
+columns:
+- column_name: MA_TINH
+  verbose_name: Mã tỉnh
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TEN_TINH
+  verbose_name: Tỉnh / Thành phố (tên gốc)
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: MA_XA
+  verbose_name: Mã xã
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TEN_XA
+  verbose_name: Xã / Phường (tên gốc)
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: NHOM_TUOI
+  verbose_name: Nhóm tuổi (mã)
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: GIOI_TINH
+  verbose_name: Giới tính (mã)
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TINH_TRANG_SONG
+  verbose_name: Tình trạng sống (mã)
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: LOAI_GIAY_TO
+  verbose_name: Loại giấy tờ (mã)
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100 CHAR)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: SO_NGUOI
+  verbose_name: Số công dân
+  is_dttm: false
+  is_active: true
+  type: NUMBER
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: ''
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TINH_HT
+  verbose_name: Tỉnh / Thành phố
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(200)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: CASE WHEN TEN_TINH = '(khong xac dinh)' THEN 'Chưa xác định' ELSE REGEXP_REPLACE(TEN_TINH, '^(Tỉnh|Thành phố) ', '') END
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: XA_HT
+  verbose_name: Xã / Phường
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(200)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: CASE WHEN TEN_XA = '(khong xac dinh)' THEN 'Chưa xác định' ELSE TEN_XA END
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: NHOM_TUOI_HT
+  verbose_name: Nhóm tuổi
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: CASE WHEN NHOM_TUOI = 'Khong ro' THEN 'Không rõ' ELSE NHOM_TUOI || ' tuổi' END
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: GIOI_TINH_HT
+  verbose_name: Giới tính
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: CASE GIOI_TINH WHEN 'Nam' THEN 'Nam' WHEN 'Nu' THEN 'Nữ' ELSE 'Không rõ' END
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: TINH_TRANG_SONG_HT
+  verbose_name: Tình trạng sống
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: CASE TINH_TRANG_SONG WHEN 'Con song' THEN 'Còn sống' WHEN 'Da mat' THEN 'Đã mất' ELSE 'Không rõ' END
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+- column_name: LOAI_GIAY_TO_HT
+  verbose_name: Loại giấy tờ
+  is_dttm: false
+  is_active: true
+  type: VARCHAR(100)
+  advanced_data_type: null
+  groupby: true
+  filterable: true
+  expression: CASE LOAI_GIAY_TO WHEN 'CO_DINH_DANH' THEN 'Đã có số định danh 12 số' WHEN 'CHI_CMND_9_SO' THEN 'Chỉ có CMND 9 số' ELSE 'Trống hoặc sai định dạng' END
+  description: null
+  python_date_format: null
+  datetime_format: null
+  extra: null
+version: 1.0.0
+database_uuid: a05370d0-20f7-4557-a868-a1d8c2ce2484

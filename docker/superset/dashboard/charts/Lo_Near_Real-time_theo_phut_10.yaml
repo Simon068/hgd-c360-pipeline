@@ -1,0 +1,51 @@
+slice_name: Số mã công dân thay đổi, MERGE và DELETE theo từng phút
+description: Trục ngang là thời gian thật, mỗi điểm là tổng các lô Near Real-time trong 1 phút; phút không có lô tính là 0. Số mã công dân thay đổi là số mã công dân lấy ra từ hàng đợi; MERGE là số người được thêm hoặc cập nhật trên C360; DELETE là số người bị xóa khỏi C360.
+certified_by: null
+certification_details: null
+viz_type: echarts_area
+params:
+  viz_type: echarts_area
+  x_axis: PHUT
+  time_grain_sqla: PT1M
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(SO_KHOA)
+    hasCustomLabel: true
+    label: Số mã công dân thay đổi
+  - expressionType: SQL
+    sqlExpression: SUM(SO_MERGE)
+    hasCustomLabel: true
+    label: MERGE (thêm / cập nhật)
+  - expressionType: SQL
+    sqlExpression: SUM(SO_DELETE)
+    hasCustomLabel: true
+    label: DELETE (xóa khỏi C360)
+  adhoc_filters:
+  - expressionType: SIMPLE
+    subject: LOAI
+    operator: ==
+    comparator: NEAR_REAL_TIME
+    clause: WHERE
+  groupby: []
+  row_limit: 10000
+  show_value: false
+  show_legend: true
+  legendOrientation: top
+  zoomable: true
+  xAxisLabelRotation: 0
+  # 3 vùng chồng lên nhau (không cộng dồn), tô mờ để thấy cả 3 đường
+  stack: null
+  opacity: 0.2
+  markerEnabled: false
+  resample_rule: 1T
+  resample_method: zerofill
+  x_axis_time_format: '%d/%m %H:%M'
+  tooltipTimeFormat: '%d/%m/%Y %H:%M'
+  y_axis_format: ',d'
+  rich_tooltip: true
+  datasource: 5__table
+query_context: null
+cache_timeout: null
+uuid: 2777653b-1a7d-4e4e-a432-d36db5192140
+version: 1.0.0
+dataset_uuid: e5dd6487-21e3-4feb-9874-f4b49e4c29ea

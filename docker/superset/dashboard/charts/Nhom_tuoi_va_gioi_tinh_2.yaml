@@ -1,0 +1,34 @@
+slice_name: Số công dân theo nhóm tuổi và giới tính
+description: Mỗi cột là một nhóm 10 tuổi (tuổi = năm hiện tại trừ năm sinh), có 1 cột Nam và 1 cột Nữ đứng cạnh nhau. Không rõ là người không có ngày sinh hợp lệ.
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  x_axis: NHOM_TUOI_HT
+  groupby:
+  - GIOI_TINH_HT
+  metrics:
+  - expressionType: SIMPLE
+    column:
+      column_name: SO_NGUOI
+    aggregate: SUM
+    hasCustomLabel: true
+    label: Số công dân
+  adhoc_filters: []
+  row_limit: 10000
+  show_value: false
+  show_legend: true
+  legendOrientation: top
+  x_axis_sort: NHOM_TUOI_HT
+  x_axis_sort_asc: true
+  xAxisLabelInterval: 0
+  xAxisLabelRotation: 0
+  y_axis_format: ',d'
+  rich_tooltip: true
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: cd6c5b9a-11db-4baa-b2ff-d148b326adfd
+version: 1.0.0
+dataset_uuid: 41b7cfc1-08da-4b86-b5d6-8b94fa168df1

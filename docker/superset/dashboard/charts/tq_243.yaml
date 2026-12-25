@@ -1,0 +1,42 @@
+slice_name: Lô Near Real-time bị lỗi
+description: Số lô lỗi trong khoảng thời gian đang chọn.
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  viz_type: big_number_total
+  metric:
+    expressionType: SQL
+    sqlExpression: SUM(CASE WHEN TRANG_THAI = 'LOI' THEN 1 ELSE 0 END)
+    hasCustomLabel: true
+    label: Số lô lỗi
+  subtitle: Trong khoảng thời gian đang chọn
+  header_font_size: 0.45
+  subtitle_font_size: 0.2
+  y_axis_format: ',d'
+  time_format: smart_date
+  force_timestamp_formatting: false
+  adhoc_filters:
+  - expressionType: SIMPLE
+    subject: LOAI
+    operator: ==
+    comparator: NEAR_REAL_TIME
+    clause: WHERE
+  - expressionType: SIMPLE
+    subject: PHUT
+    operator: TEMPORAL_RANGE
+    comparator: No filter
+    clause: WHERE
+  conditional_formatting:
+  - column: Số lô lỗi
+    operator: '>'
+    colorScheme: '#C94A4A'
+    useGradient: false
+    toTextColor: false
+    targetValue: 0
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 260375e4-8f05-5ad6-aeeb-94a291bab3eb
+version: 1.0.0
+dataset_uuid: e5dd6487-21e3-4feb-9874-f4b49e4c29ea

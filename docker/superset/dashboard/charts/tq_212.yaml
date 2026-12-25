@@ -1,0 +1,36 @@
+slice_name: Nhóm tuổi và giới tính
+description: Tuổi = năm hiện tại trừ năm sinh; Không rõ là người không có ngày sinh hợp lệ.
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  x_axis: NHOM_TUOI_HT
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(SO_NGUOI)
+    hasCustomLabel: true
+    label: Số công dân
+  groupby:
+  - GIOI_TINH_HT
+  row_limit: 10000
+  orientation: horizontal
+  color_by_primary_axis: false
+  show_value: true
+  show_legend: true
+  legendOrientation: top
+  legendType: plain
+  xAxisLabelInterval: 0
+  xAxisLabelRotation: 0
+  y_axis_format: ',d'
+  rich_tooltip: true
+  x_axis_sort: name
+  x_axis_sort_asc: true
+  stack: null
+  adhoc_filters: []
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 4ce569ea-767f-5215-a055-70eecd0ba6ec
+version: 1.0.0
+dataset_uuid: b3c6a10c-67e3-5b94-b884-5dea1ef1c574

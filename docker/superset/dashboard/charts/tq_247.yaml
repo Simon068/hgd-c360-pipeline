@@ -1,0 +1,64 @@
+slice_name: Các lô Near Real-time gần nhất
+description: Nhật ký job Near Real-time, lô mới nhất ở trên.
+certified_by: null
+certification_details: null
+viz_type: table
+params:
+  viz_type: table
+  query_mode: raw
+  all_columns:
+  - ID
+  - BAT_DAU
+  - SO_KHOA
+  - SO_MERGE
+  - SO_DELETE
+  - THOI_GIAN_GIAY
+  - TRANG_THAI_HT
+  order_by_cols:
+  - '["ID", false]'
+  adhoc_filters:
+  - expressionType: SIMPLE
+    subject: LOAI
+    operator: ==
+    comparator: NEAR_REAL_TIME
+    clause: WHERE
+  - expressionType: SIMPLE
+    subject: PHUT
+    operator: TEMPORAL_RANGE
+    comparator: No filter
+    clause: WHERE
+  row_limit: 10000
+  page_length: 10
+  table_timestamp_format: '%d/%m/%Y %H:%M:%S'
+  show_cell_bars: false
+  server_pagination: false
+  column_config:
+    ID:
+      d3NumberFormat: ',d'
+    SO_KHOA:
+      d3NumberFormat: ',d'
+    SO_MERGE:
+      d3NumberFormat: ',d'
+    SO_DELETE:
+      d3NumberFormat: ',d'
+    THOI_GIAN_GIAY:
+      d3NumberFormat: ',.2f'
+  conditional_formatting:
+  - column: TRANG_THAI_HT
+    operator: containing
+    colorScheme: '#2E9E6B'
+    useGradient: false
+    toTextColor: true
+    targetValue: Thành công
+  - column: TRANG_THAI_HT
+    operator: containing
+    colorScheme: '#C94A4A'
+    useGradient: false
+    toTextColor: true
+    targetValue: Lỗi
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 2d0f2885-2c75-5933-957f-369d0ae534ce
+version: 1.0.0
+dataset_uuid: e5dd6487-21e3-4feb-9874-f4b49e4c29ea

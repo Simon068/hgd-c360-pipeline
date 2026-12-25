@@ -1,0 +1,39 @@
+slice_name: Số công dân mắc từng loại lỗi, kèm tỷ lệ (toàn quốc)
+description: Số cuối thanh là số công dân mắc lỗi; % cạnh tên lỗi là tỷ lệ trên tổng số công dân. Biểu đồ này luôn là toàn quốc, không theo ô Tỉnh / Thành phố.
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  x_axis: CO_LOI_TL
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(SO_DONG)
+    hasCustomLabel: true
+    label: Số công dân mắc lỗi
+  groupby: []
+  row_limit: 10000
+  orientation: horizontal
+  color_by_primary_axis: false
+  show_value: true
+  show_legend: false
+  legendOrientation: top
+  legendType: plain
+  xAxisLabelInterval: 0
+  xAxisLabelRotation: 0
+  y_axis_format: ',d'
+  rich_tooltip: true
+  x_axis_sort: Số công dân mắc lỗi
+  x_axis_sort_asc: true
+  adhoc_filters:
+  - expressionType: SIMPLE
+    subject: CO_LOI
+    operator: '!='
+    comparator: SACH_HOAN_TOAN
+    clause: WHERE
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: db215549-f9a6-5b10-9a83-d1fef2e1985d
+version: 1.0.0
+dataset_uuid: cbd1b398-fc1f-42e0-a451-93e6c16a5c62
