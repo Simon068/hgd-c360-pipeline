@@ -1,5 +1,5 @@
-slice_name: Tỷ lệ có lỗi theo địa bàn (12 tỉnh / thành phố cao nhất)
-description: Tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh; cao nhất ở trên.
+slice_name: Tỷ lệ có lỗi theo tỉnh / thành phố (12 nơi cao nhất)
+description: 'Tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh; cao nhất ở trên. Không gồm nhóm Chưa xác định: nhóm này luôn 100% có lỗi (xem ở ma trận lỗi).'
 certified_by: null
 certification_details: null
 viz_type: echarts_timeseries_bar
@@ -26,7 +26,12 @@ params:
   x_axis_sort: Tỷ lệ có lỗi
   x_axis_sort_asc: true
   order_desc: true
-  adhoc_filters: []
+  adhoc_filters:
+  - expressionType: SIMPLE
+    subject: TEN_TINH
+    operator: '!='
+    comparator: (khong xac dinh)
+    clause: WHERE
   datasource: 1__table
 query_context: null
 cache_timeout: null

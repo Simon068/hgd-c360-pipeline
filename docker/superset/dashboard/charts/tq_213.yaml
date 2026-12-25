@@ -1,5 +1,5 @@
 slice_name: Tổng hợp nhân khẩu và định danh theo tỉnh / thành phố
-description: Mỗi tỉnh 1 dòng, đông dân nhất ở trên; dòng Summary là tổng của các tỉnh đang lọc. Ô tỷ lệ càng đậm màu thì càng cao.
+description: Mỗi tỉnh 1 dòng, đông dân nhất ở trên; dòng Summary là tổng của các tỉnh đang lọc.
 certified_by: null
 certification_details: null
 viz_type: table
@@ -78,22 +78,7 @@ params:
       d3NumberFormat: ',d'
     Đã mất:
       d3NumberFormat: ',d'
-  conditional_formatting:
-  - column: Tỷ lệ đã có số định danh
-    operator: None
-    colorScheme: '#2E9E6B'
-    useGradient: true
-    toTextColor: false
-  - column: Tỷ lệ chỉ có CMND 9 số
-    operator: None
-    colorScheme: '#D99B26'
-    useGradient: true
-    toTextColor: false
-  - column: Tỷ lệ trống hoặc sai định dạng
-    operator: None
-    colorScheme: '#C94A4A'
-    useGradient: true
-    toTextColor: false
+  conditional_formatting: []
   table_timestamp_format: smart_date
   adhoc_filters: []
   datasource: 1__table

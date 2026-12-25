@@ -154,7 +154,7 @@ position:
       uuid: c8ba5eeb-ea20-532c-95ab-f2bfbd23668a
       width: 7
       height: 75
-      sliceName: Tỷ lệ định danh của 12 tỉnh / thành phố đông dân nhất
+      sliceName: Tỷ lệ chưa có số định danh 12 số, 12 tỉnh / thành phố đông dân nhất
   CHART-tq212:
     type: CHART
     id: CHART-tq212
@@ -414,7 +414,7 @@ position:
       uuid: 316c5407-ec02-5a1d-b57b-31b63544a3db
       width: 6
       height: 75
-      sliceName: Tỷ lệ có lỗi theo địa bàn (12 tỉnh / thành phố cao nhất)
+      sliceName: Tỷ lệ có lỗi theo tỉnh / thành phố (12 nơi cao nhất)
   HEADER-tq1-4:
     type: HEADER
     id: HEADER-tq1-4
@@ -476,7 +476,7 @@ position:
     meta:
       width: 12
       height: 14
-      code: '**Ghi chú.** Một công dân có thể mắc nhiều lỗi cùng lúc, nên tổng số lỗi lớn hơn số công dân có lỗi. Dòng Summary cuối ma trận là tổng của các tỉnh đang chọn. Tỉnh "Chưa xác định" luôn 100% có lỗi vì không xác định được tỉnh cũng là 1 lỗi. Lỗi tỉnh / xã tính trên cả 3 nhóm địa chỉ của công dân, còn hàng tỉnh lấy theo địa chỉ thường trú, nên một tỉnh có thật vẫn có thể có người "có địa chỉ không xác định tỉnh".'
+      code: '**Ghi chú.** Một công dân có thể mắc nhiều lỗi cùng lúc, nên tổng số lỗi lớn hơn số công dân có lỗi. Dòng Summary cuối ma trận là tổng của các tỉnh đang chọn. Tỉnh "Chưa xác định" luôn 100% có lỗi vì không xác định được tỉnh cũng là 1 lỗi, nên biểu đồ xếp hạng không gồm nhóm này. Nơi có rất ít công dân (như Bộ quốc phòng) thì tỷ lệ dễ cao bất thường, xem cột Tổng số công dân ở ma trận. Lỗi tỉnh / xã tính trên cả 3 nhóm địa chỉ của công dân, còn hàng tỉnh lấy theo địa chỉ thường trú, nên một tỉnh có thật vẫn có thể có người "có địa chỉ không xác định tỉnh".'
   TAB-tq1:
     type: TAB
     id: TAB-tq1

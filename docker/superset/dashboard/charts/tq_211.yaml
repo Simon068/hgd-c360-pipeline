@@ -1,5 +1,5 @@
-slice_name: Tỷ lệ định danh của 12 tỉnh / thành phố đông dân nhất
-description: Mỗi thanh là 100% công dân của tỉnh; tỉnh có tỷ lệ đã có số định danh cao nhất ở trên.
+slice_name: Tỷ lệ chưa có số định danh 12 số, 12 tỉnh / thành phố đông dân nhất
+description: 'Phần trăm công dân của tỉnh chưa có số định danh 12 số, gồm 2 phần: chỉ có CMND 9 số và trống hoặc sai định dạng; số cuối thanh là tổng 2 phần. Phần còn lại là đã có số định danh (xem bảng tổng hợp). Tỉnh có tỷ lệ chưa có cao nhất ở trên.'
 certified_by: null
 certification_details: null
 viz_type: echarts_timeseries_bar
@@ -8,39 +8,35 @@ params:
   x_axis: TINH_HT
   metrics:
   - expressionType: SQL
-    sqlExpression: SUM(CASE WHEN LOAI_GIAY_TO = 'CO_DINH_DANH' THEN SO_NGUOI ELSE 0 END)
-    hasCustomLabel: true
-    label: Đã có số định danh 12 số
-  - expressionType: SQL
-    sqlExpression: SUM(CASE WHEN LOAI_GIAY_TO = 'CHI_CMND_9_SO' THEN SO_NGUOI ELSE 0 END)
+    sqlExpression: CAST(SUM(CASE WHEN LOAI_GIAY_TO = 'CHI_CMND_9_SO' THEN SO_NGUOI ELSE 0 END) / NULLIF(SUM(SO_NGUOI), 0) AS BINARY_DOUBLE)
     hasCustomLabel: true
     label: Chỉ có CMND 9 số
   - expressionType: SQL
-    sqlExpression: SUM(CASE WHEN LOAI_GIAY_TO = 'TRONG' THEN SO_NGUOI ELSE 0 END)
+    sqlExpression: CAST(SUM(CASE WHEN LOAI_GIAY_TO = 'TRONG' THEN SO_NGUOI ELSE 0 END) / NULLIF(SUM(SO_NGUOI), 0) AS BINARY_DOUBLE)
     hasCustomLabel: true
     label: Trống hoặc sai định dạng
   groupby: []
   row_limit: 12
   orientation: horizontal
   color_by_primary_axis: false
-  show_value: false
+  show_value: true
   show_legend: true
   legendOrientation: top
   legendType: plain
   xAxisLabelInterval: 0
   xAxisLabelRotation: 0
-  y_axis_format: .0%
+  y_axis_format: .1%
   rich_tooltip: true
   stack: Stack
-  x_axis_sort: max
+  x_axis_sort: sum
   x_axis_sort_asc: true
-  contributionMode: row
   timeseries_limit_metric:
     expressionType: SQL
     sqlExpression: SUM(SO_NGUOI)
     hasCustomLabel: true
     label: Số công dân
   order_desc: true
+  only_total: true
   adhoc_filters: []
   datasource: 1__table
 query_context: null
