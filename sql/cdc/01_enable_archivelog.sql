@@ -4,8 +4,11 @@
 --   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus / as sysdba @/opt/sql/cdc/01_enable_archivelog.sql
 -- DB sẽ SHUTDOWN / STARTUP một lần; dữ liệu trên volume giữ nguyên.
 
--- Nơi lưu archive log (LogMiner đọc lại thay đổi từ đây khi redo đã bị ghi đè)
-ALTER SYSTEM SET db_recovery_file_dest_size = 10G SCOPE=BOTH;
+-- Nơi lưu archive log (LogMiner đọc lại thay đổi từ đây khi redo đã bị ghi đè).
+-- 30G (26/12, trước là 10G): image gvenzl slim không có RMAN nên archive log không xóa được
+-- theo cách thông thường, cộng dồn qua các lần chạy; FRA đầy thì Oracle dừng ghi. Chạy 1 triệu
+-- người cần thêm vài GB. Đổi trên DB đang chạy: ALTER SYSTEM như dòng dưới (không cần khởi động lại).
+ALTER SYSTEM SET db_recovery_file_dest_size = 30G SCOPE=BOTH;
 ALTER SYSTEM SET db_recovery_file_dest = '/opt/oracle/oradata/FREE/fra' SCOPE=BOTH;
 
 SHUTDOWN IMMEDIATE

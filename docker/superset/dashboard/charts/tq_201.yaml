@@ -10,7 +10,7 @@ params:
     sqlExpression: SUM(SO_NGUOI)
     hasCustomLabel: true
     label: Số công dân
-  subtitle: Còn sống / đã mất xem ở bảng tổng hợp
+  subtitle: ''
   header_font_size: 0.45
   subtitle_font_size: 0.2
   y_axis_format: ',d'
