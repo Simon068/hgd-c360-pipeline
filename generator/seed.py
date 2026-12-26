@@ -85,14 +85,18 @@ def main():
         t1 = time.time()
         print(f"Sinh du lieu: {t1 - t0:.1f}s")
 
-        person_rows = [tuple(r[c] for c in citizens.PERSON_COLUMNS) for r in data["rows"]]
         db.truncate(conn, config.SOURCE_TABLES)
         db.insert_rows(conn, "VSS.VSS_DM_DBHC", catalogs.DBHC_COLUMNS, data["dbhc"], args.batch,
                        types=dbhc_types())
         db.insert_rows(conn, "VSS.VSS_DM_DANTOC", catalogs.DANTOC_COLUMNS, data["dan_toc"], args.batch)
         db.insert_rows(conn, "VSS.VSS_DM_QUOC_TICH", catalogs.QUOC_TICH_COLUMNS, data["quoc_tich"], args.batch)
-        db.insert_rows(conn, "VSS.VSS_HO_GD_NHANKHAU", citizens.PERSON_COLUMNS, person_rows,
-                       args.batch, types=person_types())
+        # Đổi dict -> tuple theo từng lô, không dựng cả danh sách tuple một lúc: ở 1 triệu người
+        # danh sách đó chiếm thêm khoảng 1 GB RAM, cộng với danh sách dict đang giữ.
+        rows = data["rows"]
+        for start in range(0, len(rows), args.batch):
+            chunk = [tuple(r[c] for c in citizens.PERSON_COLUMNS) for r in rows[start:start + args.batch]]
+            db.insert_rows(conn, "VSS.VSS_HO_GD_NHANKHAU", citizens.PERSON_COLUMNS, chunk,
+                           args.batch, types=person_types())
         counts = {t: db.count_rows(conn, t) for t in config.SOURCE_TABLES}
     print(f"Ghi Oracle: {time.time() - t1:.1f}s")
     for t, n in counts.items():
