@@ -133,7 +133,6 @@ position:
     id: ROW-tq0-3
     children:
     - CHART-tq211
-    - CHART-tq212
     parents:
     - ROOT_ID
     - TABS-tq
@@ -152,9 +151,20 @@ position:
     meta:
       chartId: 211
       uuid: c8ba5eeb-ea20-532c-95ab-f2bfbd23668a
-      width: 7
-      height: 75
-      sliceName: Tỷ lệ chưa có số định danh 12 số, 12 tỉnh / thành phố đông dân nhất
+      width: 12
+      height: 70
+      sliceName: Số công dân theo loại giấy tờ, 12 tỉnh / thành phố đông dân nhất
+  ROW-tq0-4:
+    type: ROW
+    id: ROW-tq0-4
+    children:
+    - CHART-tq212
+    parents:
+    - ROOT_ID
+    - TABS-tq
+    - TAB-tq0
+    meta:
+      background: BACKGROUND_TRANSPARENT
   CHART-tq212:
     type: CHART
     id: CHART-tq212
@@ -163,16 +173,16 @@ position:
     - ROOT_ID
     - TABS-tq
     - TAB-tq0
-    - ROW-tq0-3
+    - ROW-tq0-4
     meta:
       chartId: 212
       uuid: 4ce569ea-767f-5215-a055-70eecd0ba6ec
-      width: 5
-      height: 75
+      width: 12
+      height: 70
       sliceName: Nhóm tuổi và giới tính
-  HEADER-tq0-4:
+  HEADER-tq0-5:
     type: HEADER
-    id: HEADER-tq0-4
+    id: HEADER-tq0-5
     children: []
     parents:
     - ROOT_ID
@@ -182,9 +192,9 @@ position:
       text: BẢNG TỔNG HỢP THEO ĐỊA BÀN
       headerSize: SMALL_HEADER
       background: BACKGROUND_TRANSPARENT
-  ROW-tq0-5:
+  ROW-tq0-6:
     type: ROW
-    id: ROW-tq0-5
+    id: ROW-tq0-6
     children:
     - CHART-tq213
     parents:
@@ -201,16 +211,16 @@ position:
     - ROOT_ID
     - TABS-tq
     - TAB-tq0
-    - ROW-tq0-5
+    - ROW-tq0-6
     meta:
       chartId: 213
       uuid: 9b97f016-203d-5163-90db-017f977e3046
       width: 12
       height: 90
       sliceName: Tổng hợp nhân khẩu và định danh theo tỉnh / thành phố
-  ROW-tq0-6:
+  ROW-tq0-7:
     type: ROW
-    id: ROW-tq0-6
+    id: ROW-tq0-7
     children:
     - CHART-tq214
     parents:
@@ -227,7 +237,7 @@ position:
     - ROOT_ID
     - TABS-tq
     - TAB-tq0
-    - ROW-tq0-6
+    - ROW-tq0-7
     meta:
       chartId: 214
       uuid: 0205ee1d-37a5-56a0-abf8-db04a7582f42
@@ -266,9 +276,10 @@ position:
     - ROW-tq0-1
     - HEADER-tq0-2
     - ROW-tq0-3
-    - HEADER-tq0-4
-    - ROW-tq0-5
+    - ROW-tq0-4
+    - HEADER-tq0-5
     - ROW-tq0-6
+    - ROW-tq0-7
     - ROW-tq0-note
     parents:
     - ROOT_ID
