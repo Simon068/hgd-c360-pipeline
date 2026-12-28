@@ -1,6 +1,6 @@
 # Basic & Detail Design — Pipeline HGD → C360 → BI & API
 
-Cập nhật: 25/12.
+Cập nhật: 28/12.
 
 ---
 
@@ -24,7 +24,16 @@ Luồng chính:
 
 ![Kiến trúc tổng thể pipeline HGD → C360](images/kien_truc_tong_the.svg)
 
-Nét liền: đã làm. Nét đứt: chưa làm tại lúc vẽ (23/12, chỉ còn Airflow). Airflow xong 24/12 (Bước 8); sơ đồ chưa vẽ lại.
+Cập nhật 28/12 (thêm bảng kết quả đối soát và đường cảnh báo), chia 5 tầng: Nguồn (VSS và 2 script sinh dữ liệu), Truyền tải (CDC và Full Load), Mirror, C360, Phục vụ và kiểm soát (BI, API, đối soát). Airflow nằm ngoài các tầng, chỉ điều khiển các bước nạp lại và gọi đối soát (Bước 8). Nhân khẩu và danh mục tách ô riêng vì đi hai đường: nhân khẩu qua CDC, danh mục chỉ qua Full Load.
+
+| Đường nối | Nghĩa |
+|---|---|
+| Xanh lá, liền | Dữ liệu chạy liên tục: redo log → Source → Kafka → Sink → Mirror → view 05 → job Near Real-time → C360 |
+| Hồng, nét đứt | Tín hiệu: trigger trên Mirror ghi `MA_CD` vào Queue, job lấy theo lô; cảnh báo đối soát `LECH` / `LOI` về Airflow |
+| Tím, nét đứt | Nạp lại toàn bộ: Full Load Nguồn → Mirror, `C360_FULL_LOAD`. Riêng cạnh ghi "đọc": BI và Airflow đọc kết quả đối soát |
+| Xám, liền | Script ghi vào nguồn, đọc danh mục, BI / API đọc C360, đối soát đếm 3 tầng, Airflow điều khiển |
+
+Đối soát ghi kết quả vào `RECON_RUN` (mỗi lần chạy 1 dòng) và `RECON_KET_QUA` (mỗi chỉ tiêu 1 dòng). Khi có `LECH` hoặc `LOI`, task đối soát trên Airflow báo lỗi và thử lại, sau đó người vận hành xử lý tay: không tự chạy Full Load, không tự chặn BI / API. Phạm vi đối soát là bảng nhân khẩu và thống kê cờ `DQ_FLAGS`, chưa gồm 3 bảng danh mục.
 
 ## 1.3 Công nghệ
 
@@ -130,8 +139,11 @@ hgd-c360-pipeline/
 ├── docs/                             # Tài liệu & báo cáo
 │   ├── Basic_and_Detail_Design.md
 │   ├── Tasks_sprint.md
+│   ├── Bao_cao_kiem_thu.md           # Kiểm thử toàn trình Batch 01 (50.000 công dân)
+│   ├── Bao_cao_kiem_thu_batch_02.md  # Kiểm thử toàn trình Batch 02 (1 triệu công dân)
+│   ├── Bao_cao_kiem_thu_batch_03.md  # Kiểm thử toàn trình Batch 03 (3 triệu công dân)
 │   ├── report.md                     # Báo cáo rủi ro
-│   └── images/
+│   └── images/                       # Sơ đồ kiến trúc
 │
 ├── jars/                             # ojdbc11.jar (không push Git)
 ├── data/                             # Manifest của Script 2 (không push Git)
@@ -170,6 +182,7 @@ hgd-c360-pipeline/
 - Mirror: 4 bảng `MIR_VSS_*`, cột giống nguồn 100% để Full Load và Sink map theo tên cột.
 - **Phẳng, không partition** (Đề Phần 1 mục 2): mọi thao tác trên Mirror đi theo `MA_CD` (Sink, trigger, Near Real-time, đối soát), chia theo `MA_TINH` không giúp gì; `MA_TINH` lại bẩn (`34`, `034`, `00TTT`, rỗng), bảng nguồn cũng chỉ có partition `P_DEFAULT`.
 - **Unique Index `(MA_CD, MA_HO_GD)` tạo sau khi nạp:** do `full_load.py` quản lý, không nằm trong DDL; trùng khóa của Sink.
+- **Lấy thống kê bảng Mirror sau khi tạo index** (`DBMS_STATS`, thêm 28/12): Oracle chỉ tự lấy vào ban đêm. Chưa có thống kê thì Oracle đổi `CROSS APPLY` của procedure 10 thành quét cả Mirror. Ở 3 triệu công dân, `MERGE` + `DELETE` của 1 lô 5.000 người mất 90,6 giây khi chưa có thống kê, 3,7 giây khi có.
 - Các bước: SCN X = `max(SCN hiện tại, --min-scn S)` → tắt trigger Queue → xóa index, `TRUNCATE` → Spark đọc `AS OF SCN X`, chia theo `ORA_HASH(MA_CD, n-1) = i`, ghi thẳng, không `.cache()` / `.repartition()` → tạo lại index, bật trigger (cả khi lỗi) → so số dòng, lệch thì thoát mã 1. Cột `NUMBER` không precision đọc thành `DECIMAL(38,0)`.
 
 ## Bước 4. CDC Nguồn → Mirror — `sql/cdc/`, `jobs/cdc_connectors.py`
@@ -184,7 +197,7 @@ Redo log → Source (Debezium) → topic Kafka → Sink → Mirror. Chỉ bảng
 
 - **Khóa Sink `(MA_CD, MA_HO_GD)`:** một người ở nhiều hộ, khóa chỉ `MA_CD` thì hộ này ghi đè hộ kia. Đổi `MA_CD` là đổi khóa: Debezium gửi xóa khóa cũ + thêm khóa mới.
 - **Source → Full Load → Sink:** Source bật trước (`snapshot.mode = no_data`, đọc từ SCN S), Full Load chụp tại X ≥ S, Sink bật sau cùng. Thay đổi trước X có trong bản chụp, sau X có trong Kafka nên không mất; đoạn S → X có ở cả hai nhưng Sink ghi theo khóa nên không trùng. Giao dịch mở trước S, commit sau S: `internal.log.mining.transaction.snapshot.boundary.mode = all` để Source đọc lại từ đầu (sửa 24/12). DAG `c360_khoi_tao` chạy cả chuỗi (Bước 8).
-- **Dừng và chạy lại:** Connect dừng thì Mirror đứng yên, không báo lỗi. Vị trí đọc lưu trong Kafka, bật lại là đọc tiếp; gửi lặp vài tin nhắn cũng không sai vì ghi theo khóa. Mất thay đổi khi bản lưu redo bị xóa, tin nhắn quá 7 ngày chưa đọc, hoặc container Kafka bị xóa: chạy lại `c360_khoi_tao`. Vùng lưu redo giới hạn 10 GB, đầy thì nguồn không ghi được; chưa có dọn tự động.
+- **Dừng và chạy lại:** Connect dừng thì Mirror đứng yên, không báo lỗi. Vị trí đọc lưu trong Kafka, bật lại là đọc tiếp; gửi lặp vài tin nhắn cũng không sai vì ghi theo khóa. Mất thay đổi khi bản lưu redo bị xóa, tin nhắn quá 7 ngày chưa đọc, hoặc container Kafka bị xóa: chạy lại `c360_khoi_tao`. Vùng lưu archive log (FRA) giới hạn 30 GB (nâng từ 10 GB ngày 26/12 để chạy 1 triệu công dân), đầy thì nguồn không ghi được. Image Oracle không có RMAN nên archive log cộng dồn qua các lần chạy; chưa có dọn tự động (sau Batch 02 dùng 6,17 GB).
 - LAG của Sink về 0 chỉ nói Sink đuổi kịp Kafka; vẫn phải so Nguồn với Mirror (Bước 6).
 
 ## Bước 5. Chuẩn hóa C360 — `sql/c360/`
@@ -247,7 +260,7 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 ## Bước 7. BI và API
 
 ### 7.1 Dashboard BI — `sql/bi/`, `docker/superset/`
-Đề Phần 3 mục 2. **Chọn View, không dùng bảng tổng hợp:** bảng tổng hợp cần job làm mới và cộng thêm độ trễ; view tính lại mỗi lần truy vấn nên luôn khớp C360 (khoảng 100.000 dòng, gộp trực tiếp vẫn nhanh).
+Đề Phần 3 mục 2. **Chọn View, không dùng bảng tổng hợp:** bảng tổng hợp cần job làm mới và cộng thêm độ trễ; view tính lại mỗi lần truy vấn nên luôn khớp C360. Đã chạy với C360 khoảng 100.000 dòng (Batch 01) và 1 triệu dòng (Batch 02); chưa đo thời gian truy vấn của từng biểu đồ.
 
 | View | File | Nhóm | Mỗi dòng là |
 |---|---|---|---|
@@ -270,7 +283,7 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
   - Tab 3 (`V_BI_SYNC`, `V_BI_QUEUE`, `V_BI_RECON`): thẻ hàng đợi, lô thành công gần nhất, số lô lỗi, số kiểm tra lệch của lần đối soát gần nhất; thời gian xử lý từng lô; MERGE / DELETE / số mã thay đổi mỗi phút; 2 tab con "Các lô gần nhất" và "Các lô bị lỗi"; lịch sử đối soát.
 - **Dashboard cũ** `Báo cáo Hộ gia đình – Nhân khẩu (C360)` (`dashboards/HGD_C360_2.yaml`, 10 biểu đồ trên `V_BI_NHAN_KHAU`, `V_BI_DINH_DANH`, `V_BI_DQ_CO`, `V_BI_DQ_TINH`, `V_BI_SYNC`) vẫn còn trong export.
 - **Tên hiển thị:** view giữ mã không dấu (`CO_DINH_DANH`, `XA_KHONG_MAP`, `NEAR_REAL_TIME`...). Dataset Superset thêm tên cột tiếng Việt (`verbose_name`) và cột tính toán `*_HT` (`CASE` đổi mã sang nhãn có dấu), nên đổi nhãn không phải sửa view. Giao diện không hiện mã cờ hay tên cột kỹ thuật; cờ chưa có nhãn hiện "Lỗi khác". Nhãn tỉnh bỏ chữ "Tỉnh" / "Thành phố" ở đầu (`TINH_HT`), `(khong xac dinh)` hiện là "Chưa xác định" (`TINH_HT`, `XA_HT`). Biểu đồ từng loại lỗi ghi tỷ lệ % cạnh tên lỗi (`CO_LOI_TL`), số ở cuối thanh là số công dân.
-- **Màu:** mỗi nhãn một màu cố định (`label_colors` trong metadata dashboard, khóa theo tên đang hiện trên biểu đồ, không theo mã). Dashboard chính dùng tông dịu: xanh lá = tốt, vàng = cảnh báo, đỏ = nghiêm trọng, cam = lỗi; Nam / Nữ hai màu riêng. Biểu đồ hỗn hợp theo phút đặt bảng màu riêng (`d3Category10`) vì không nhận `label_colors`. Metric viết dạng SQL (`SUM(SO_NGUOI)`), vì khi thử thì Superset 6.1 không áp `label_colors` cho metric dạng SIMPLE.
+- **Màu:** mỗi nhãn một màu cố định (`label_colors` trong metadata dashboard, khóa theo tên đang hiện trên biểu đồ, không theo mã). Dashboard chính dùng tông dịu: xanh lá = tốt, vàng = cảnh báo, đỏ = nghiêm trọng, cam = lỗi; Nam / Nữ hai màu riêng. Bảng tổng hợp theo tỉnh và theo xã tô nền 3 cột tỷ lệ giấy tờ (xanh lá / vàng / đỏ, tỷ lệ càng cao càng đậm). Biểu đồ hỗn hợp theo phút đặt bảng màu riêng (`d3Category10`) vì không nhận `label_colors`. Metric viết dạng SQL (`SUM(SO_NGUOI)`), vì khi thử thì Superset 6.1 không áp `label_colors` cho metric dạng SIMPLE.
 - **Ô lọc** của dashboard chính: *Tỉnh / Thành phố* (cột `TINH_HT`) áp cho tab 1 và tab 2, trừ biểu đồ từng loại lỗi (`V_BI_DQ_CO` không có cột tỉnh); áp được sang `V_BI_DQ_TINH_CO` vì 2 dataset cùng tên cột `TINH_HT`. *Loại giấy tờ*, *Tình trạng sống*: tab 1. *Khoảng thời gian* (cột `PHUT`): thẻ số lô lỗi, 2 biểu đồ và 2 bảng lô của tab 3. Dashboard cũ có 1 ô lọc tỉnh theo cột `TEN_TINH`.
 - **Nhóm 3** chỉ tính lô Near Real-time và vẽ trên trục phân loại: biểu đồ thời gian xử lý mỗi điểm là 1 lô (`LO_HT` = giờ bắt đầu + số lô), biểu đồ biến động theo phút (`PHUT_HT`). Sync Log chỉ ghi khi lô có khóa, nên chỉ hiện các phút có lô. Thẻ "Lô Near Real-time gần nhất" chỉ lấy lô thành công (lô lỗi được hoàn tác nhưng vẫn ghi `KET_THUC`). Thẻ đối soát dùng `SO_KIEM_TRA_LECH` của lần chạy gần nhất, không dùng `DO_LECH`, vì `DO_LECH` không tính độ trễ Mirror (lần 8, 9, 10 có kết quả `LECH` mà `DO_LECH` = 0); lần gần nhất chạy lỗi thì thẻ trống. Bảng lô hiện tối đa 10.000 dòng. Dashboard cũ vẽ biến động theo phút trên trục thời gian thật (`PHUT`, resample 1 phút, `zerofill`).
 - **1–2 phút** (Đề mục 5): tắt cache dữ liệu (`NullCache`), dashboard tự làm mới 60 giây. Độ trễ = CDC (khoảng 10 giây) + job C360 (tối đa 1 phút) + làm mới (tối đa 1 phút).
@@ -301,18 +314,21 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 | DAG | Lịch | Tham số | Retry | Task |
 |---|---|---|---|---|
 | `c360_khoi_tao` | Chạy tay | `num_partitions` (8, 1–16) | 1 lần / 2 phút | `khong_chay_chong` → `tat_near_real_time` → `dung_connector` → `source_doc_lai` → `full_load` → `bat_sink` → `lam_moi_map` → `nap_c360` → `bat_near_real_time` |
-| `c360_danh_muc` | 00:30 hằng ngày | – | 1 lần / 2 phút | `khong_chay_chong` → `luong_binh_thuong` → `tat_near_real_time` → `full_load_danh_muc` → `lam_moi_map` → `danh_muc_doi` → `nap_c360` → `bat_near_real_time` → `xep_lai_ngay_sinh` |
-| `c360_doi_soat` | 01:00 hằng ngày, chạy tay trước / sau biến động | `so_mau` (1.000) | 2 lần / 5 phút | `doi_soat` |
+| `c360_danh_muc` | 00:30 hằng ngày | – | 1 lần / 2 phút | `da_khoi_tao` → `khong_chay_chong` → `luong_binh_thuong` → `tat_near_real_time` → `full_load_danh_muc` → `lam_moi_map` → `danh_muc_doi` → `nap_c360` → `bat_near_real_time` → `xep_lai_ngay_sinh` |
+| `c360_doi_soat` | 01:00 hằng ngày, chạy tay trước / sau biến động | `so_mau` (1.000) | 2 lần / 5 phút | `da_khoi_tao` → `doi_soat` |
 
 - **`c360_khoi_tao`:** `source_doc_lai` dừng Source, đưa Sink tới cuối topic (sự kiện cũ không đè lên Mirror sau Full Load), xóa vị trí đọc của Source, bật lại và trả SCN S qua XCom; `full_load` chạy `jobs.full_load --min-scn S`; `bat_sink` kiểm trigger Queue đang bật rồi mới bật Sink.
 - **`c360_danh_muc`:** `luong_binh_thuong` dừng ngay nếu job Near Real-time, Sink hoặc trigger chưa bình thường (DAG khởi tạo đang dở). `danh_muc_doi` so SHA-256 của Map + dân tộc + quốc tịch với lần nạp trước (Variable `c360_dau_van_tay_danh_muc`); không đổi thì bỏ qua `nap_c360`, vì nạp lại đổi `SYNC_DATE` cả bảng (API 4 trả cả bảng) và làm C360 trống lúc nạp. `bat_near_real_time` vẫn chạy (`none_failed`). Chạy 00:30 vì hiệu lực địa bàn và ngày sinh đổi theo ngày.
 - **`c360_doi_soat`:** gọi `RECON_CHAY`, lấy `RUN_ID` bằng `CURRVAL` (không dùng `MAX(ID)`); khác `DAT` thì task lỗi và thử lại sau 5 phút: lệch do trễ sẽ tự hết, lệch thật vẫn lỗi. Chạy 01:00 để kiểm kết quả của `c360_danh_muc`.
+- **Môi trường mới:** Airflow chạy ngay lượt theo lịch gần nhất khi vừa thấy DAG, dù `catchup = False`. `da_khoi_tao` đọc `C360_SYNC_LOG`: chưa có lần `FULL_LOAD` nào `OK` thì bỏ qua mọi task sau (`skipped`, không báo lỗi). Đã nạp rồi thì luôn chạy, Mirror hay C360 trống vẫn báo lỗi. Connector vừa tạo chưa có trạng thái (Kafka Connect trả 404) thì `cdc_connectors.stop()` chờ tiếp, tối đa 180 giây.
 - **Thiết kế chung:** `khong_chay_chong` chặn khởi tạo và danh mục chạy chồng (cùng nạp Mirror, cùng tắt bật job). Task nào cũng kiểm điều kiện trước khi làm (Sink dừng, job tắt, trigger bật) nên retry an toàn. Script 1 / Script 2 là công cụ kiểm thử, chạy tay.
 - **Vận hành:** Trigger trên giao diện hoặc `airflow dags trigger <dag>`; lỗi thì sửa rồi Clear từ task lỗi. Không dùng `airflow tasks test` / `dags test`: lệnh này tạo run tạm, scheduler chạy luôn các task phía trước (dừng connector, tắt Near Real-time).
 
 ---
 
 # 3. KẾT QUẢ KIỂM CHỨNG
+
+Chi tiết kiểm thử toàn trình: [Bao_cao_kiem_thu.md](Bao_cao_kiem_thu.md) (Batch 01, 50.000 công dân), [Bao_cao_kiem_thu_batch_02.md](Bao_cao_kiem_thu_batch_02.md) (Batch 02, 1 triệu công dân), [Bao_cao_kiem_thu_batch_03.md](Bao_cao_kiem_thu_batch_03.md) (Batch 03, 3 triệu công dân).
 
 | Hạng mục | Kịch bản | Kết quả |
 |---|---|---|
@@ -324,5 +340,28 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 | BI | 13 biểu đồ; đủ 4 loại biến động của Đề mục 5; dựng trên volume trống | Tổng nhóm 1 = số dòng C360; view đổi sau khoảng 65 giây (xấu nhất khoảng 2 phút); dashboard tự nạp |
 | API | 401 / 403 / 404 / 409 / 422; execution plan; gọi API cho từng dòng manifest Script 2 | Đúng hết; cả 4 API đi index |
 | Airflow | Chạy 3 DAG | Đạt; `source_doc_lai` một lần quá thời gian chờ, retry tự chạy lại thành công; danh mục không đổi thì bỏ qua `nap_c360` |
-| Toàn trình | Script 1 → `c360_khoi_tao` → đối soát → Script 2 → đối soát → API, BI | 9/9 task trong 106 giây; đối soát lần 302, 303 đạt; Mirror = nguồn 103.663 dòng; C360 97.469 dòng, khớp manifest 50.900 dòng; API 17/17; BI = C360; không container nào bị kill |
-| API | Đo lại execution plan khi C360 lên 97.469 dòng | API 1, 3, 4 và API 2 đến 500 mã đi index; API 2 với 1.000 mã Oracle chọn quét full C360 |
+| Toàn trình (Batch 01) | Script 1 (50.000 công dân) → `c360_khoi_tao` → đối soát → Script 2 → đối soát → API, BI | 9/9 task trong 106 giây; đối soát lần 302, 303 đạt; Mirror = nguồn 103.663 dòng; C360 97.469 dòng, khớp manifest 50.900 dòng; API 17/17; BI = C360; không container nào bị kill |
+| Toàn trình (Batch 02) | Như Batch 01, Script 1 sinh 1 triệu công dân | 9/9 task trong 393 giây (`full_load` 151 giây, `C360_FULL_LOAD` 147 giây); đối soát lần 342, 343 đạt; Mirror = nguồn 1.124.884 dòng; C360 1.024.800 dòng, khớp manifest 50.900 dòng; C360 xong 3 phút 25 giây sau khi Script 2 kết thúc (mỗi lô Near Real-time 16–75 giây); API 17/17; BI = C360; không container nào bị kill |
+| Toàn trình (Batch 03) | Như Batch 02, Script 1 sinh 3 triệu công dân, chạy trên GitHub Codespaces | Đối soát đạt; Mirror = nguồn 3.275.099 dòng; C360 2.977.290 dòng, khớp manifest 50.900 dòng; API 17/17; BI = C360. Full Load cần Airflow 5 GB; Near Real-time đo lại sau khi có thống kê: mỗi lô 0,5–9 giây; dashboard tab 1, 2 quá 60 giây |
+| API | Đo lại execution plan khi C360 lên 97.469 dòng | API 1, 3, 4 và API 2 đến 500 mã đi index; API 2 với 1.000 mã Oracle chọn quét full C360; chưa đo lại ở 1 triệu dòng |
+
+---
+
+# 4. QA
+
+Những điểm Đề chưa nói rõ hoặc dữ liệu thật khác Đề, và cách đã chốt. Không còn câu hỏi bỏ ngỏ.
+
+| # | Câu hỏi | Chốt | Ở đâu |
+|---|---|---|---|
+| 1 | Mirror có giữ partition như nguồn không, Unique Index `(MA_CD, MA_HO_GD)` tạo lúc nào (Đề Phần 1 mục 2 yêu cầu bàn và giải thích) | Bảng phẳng, không partition; index tạo sau khi nạp Full Load | Bước 3, mục 1.5 |
+| 2 | Danh mục ĐBHC thật (CSV) khác Đề mục 2.4: không có `STATUS`, mã tỉnh 2 số, tỉnh / xã phân biệt bằng `IS_CAP_XA` | Theo dữ liệu thật (22/12): `STATUS` ghi NULL, tỉnh `IS_CAP_XA = 0`, xã `IS_CAP_XA = 1`; mã tỉnh chuẩn trên C360 vẫn 3 số như Đề (`'01'` → `'001'`) | Bước 2, Bước 5 |
+| 3 | Danh mục thật không có xã cũ bị tách vào từ 2 xã mới trở lên, nên không có ca `XA_MO_HO` để thử | Script 1 thêm 2 ca mơ hồ dựa trên CSV (`00006`, `11956`) | Bước 2 |
+| 4 | "Năm sinh ngoài khoảng hợp lý" chưa nêu khoảng | Từ năm 1900 đến `SYSDATE` (giả định) | View 05 |
+| 5 | Mã tỉnh cũ đã sáp nhập (ví dụ `34` Thái Bình) đi với xã thuộc tỉnh mới (Hưng Yên) có tính là `TINH_LECH_XA` không | So tỉnh sau khi map, nên không lệch | View 05 |
+| 6 | Một người có lỗi địa chỉ ở nhiều nhóm (thường trú, liên hệ, khai sinh) thì ghi cờ thế nào | Mỗi cờ ghi 1 lần; BI chia theo tỉnh thường trú | View 05, Bước 7.1 |
+| 7 | Giá trị của `GIOI_TINH`, `IS_ALIVE` chưa quy định | Quy ước của dữ liệu giả lập: `'1'` Nam / `'0'` Nữ, `'1'` còn sống / `'0'` đã mất, khác là "Không rõ" | Bước 7.1 |
+| 8 | "Phân bổ theo độ tuổi" chưa nêu cách chia nhóm | Tuổi = năm hiện tại − năm sinh; nhóm 10 năm, từ 80 tuổi gộp "80+", ngày sinh NULL là "Không rõ" | Bước 7.1 |
+| 9 | Người không map được tỉnh / xã có tính vào thống kê theo địa bàn không | Có, xếp vào nhóm "Chưa xác định", nên tổng dashboard luôn bằng số dòng C360 | Bước 7.1 |
+| 10 | BI dùng bảng tổng hợp (Data Mart) hay View (Đề cho chọn) | View, không cần job làm mới, số luôn khớp C360 | Bước 7.1, mục 1.5 |
+| 11 | Job Near Real-time mỗi phút (Đề tuần 2) có đưa lên Airflow không (Đề tuần 4: đưa các job lên DAG) | Giữ trong Oracle (`DBMS_SCHEDULER`); Airflow chỉ tắt / bật job quanh lúc nạp lại | Bước 8, mục 1.5 |
+| 12 | Tỷ lệ dân tộc trong dữ liệu giả lập | Kinh 85% (giả định) | Bước 2 |

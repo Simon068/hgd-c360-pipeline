@@ -55,12 +55,18 @@ def exists(name):
 
 
 def state(name):
-    return _check(requests.get(f"{URL}/connectors/{name}/status", timeout=30)).json()["connector"]["state"]
+    """Trạng thái connector. 404 (chưa tạo, hoặc vừa tạo mà Kafka Connect chưa ghi trạng thái)
+    trả về CHUA_CO_TRANG_THAI để nơi gọi tự quyết định chờ tiếp hay dừng."""
+    r = requests.get(f"{URL}/connectors/{name}/status", timeout=30)
+    if r.status_code == 404:
+        return "CHUA_CO_TRANG_THAI"
+    return _check(r).json()["connector"]["state"]
 
 
-def stop(name, timeout=120):
+def stop(name, timeout=180):
     """Dừng connector, giữ cấu hình và vị trí đã đọc. Chưa có thì tạo mới ở trạng thái STOPPED:
-    vị trí đọc của connector cùng tên đã xóa vẫn còn trong Kafka, phải xử lý trước khi cho chạy."""
+    vị trí đọc của connector cùng tên đã xóa vẫn còn trong Kafka, phải xử lý trước khi cho chạy.
+    Connector đầu tiên trên môi trường mới mất khoảng 2 phút mới có trạng thái (đo 28/12)."""
     if exists(name):
         _check(requests.put(f"{URL}/connectors/{name}/stop", timeout=60))
     else:

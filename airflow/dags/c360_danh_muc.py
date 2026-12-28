@@ -1,8 +1,8 @@
 """Đồng bộ 3 bảng danh mục Nguồn -> Mirror theo lịch (CDC chỉ đọc bảng chính), chạy 00:30 hằng ngày.
 
-không chạy chồng c360_khoi_tao -> luồng đang bình thường -> tắt job Near Real-time -> Full Load 3 bảng
-danh mục -> làm mới Map -> (danh mục đổi) C360_FULL_LOAD -> bật lại job Near Real-time -> đưa người có
-ngày sinh vừa hết là tương lai vào Queue
+(luồng đã dựng) không chạy chồng c360_khoi_tao -> luồng đang bình thường -> tắt job Near Real-time ->
+Full Load 3 bảng danh mục -> làm mới Map -> (danh mục đổi) C360_FULL_LOAD -> bật lại job Near Real-time ->
+đưa người có ngày sinh vừa hết là tương lai vào Queue
 
 Luồng đang bình thường = job Near Real-time bật, Sink RUNNING, trigger ghi Queue bật. DAG khởi tạo hỏng
 giữa chừng (Mirror / C360 dở dang) mà chưa sửa thì DAG này dừng ngay, không chạy đè lên trạng thái đó.
@@ -19,8 +19,9 @@ from datetime import timedelta
 import pendulum
 from airflow.sdk import DAG, Variable, task
 
-from _c360 import (BIEN_DAU_VAN_TAY, JOB_NRT, QUEUE_TRIGGER, SINK, bat_near_real_time, dau_van_tay_danh_muc,
-                   doc, khong_chay_chong, lam_moi_map, nap_c360, nrt_dang_tat, tat_near_real_time)
+from _c360 import (BIEN_DAU_VAN_TAY, JOB_NRT, QUEUE_TRIGGER, SINK, bat_near_real_time, da_khoi_tao,
+                   dau_van_tay_danh_muc, doc, khong_chay_chong, lam_moi_map, nap_c360, nrt_dang_tat,
+                   tat_near_real_time)
 from generator import db
 from jobs import cdc_connectors as cdc
 
@@ -71,6 +72,6 @@ with DAG(
             cur.callproc("DHUB.C360_XEP_LAI_NGAY_SINH", [so_dong])
         print(f"{so_dong.getvalue()} nguoi co ngay sinh vua hop le -> Queue")
 
-    (khong_chay_chong("c360_khoi_tao") >> luong_binh_thuong() >> tat_near_real_time() >> full_load_danh_muc()
-     >> lam_moi_map() >> danh_muc_doi() >> nap_c360() >> bat_near_real_time.override(trigger_rule="none_failed")()
-     >> xep_lai_ngay_sinh())
+    (da_khoi_tao() >> khong_chay_chong("c360_khoi_tao") >> luong_binh_thuong() >> tat_near_real_time()
+     >> full_load_danh_muc() >> lam_moi_map() >> danh_muc_doi() >> nap_c360()
+     >> bat_near_real_time.override(trigger_rule="none_failed")() >> xep_lai_ngay_sinh())

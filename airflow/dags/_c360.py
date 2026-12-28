@@ -46,6 +46,16 @@ def dau_van_tay_danh_muc():
     return h.hexdigest()
 
 
+@task.short_circuit
+def da_khoi_tao():
+    """Môi trường mới: Airflow chạy ngay lượt theo lịch gần nhất, lúc luồng chưa được dựng. C360 chưa nạp
+    thành công lần nào thì bỏ qua mọi task sau; đã nạp rồi thì luôn chạy, Mirror / C360 trống vẫn báo lỗi."""
+    da_nap = doc("SELECT COUNT(*) FROM DHUB.C360_SYNC_LOG WHERE LOAI = 'FULL_LOAD' AND TRANG_THAI = 'OK'")[0][0] > 0
+    if not da_nap:
+        print("C360 chua nap lan nao -> bo qua, chay DAG c360_khoi_tao truoc")
+    return da_nap
+
+
 @task
 def khong_chay_chong(dag_khac, ti=None):
     """Khởi tạo và danh mục cùng TRUNCATE / nạp Mirror và tắt bật job NRT: không cho chạy chồng nhau."""

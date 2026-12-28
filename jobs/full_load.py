@@ -15,7 +15,8 @@ Các bước (xem docs/Basic_and_Detail_Design.md, Bước 3):
      (nạp lại cả C360) nên không cần đưa từng dòng vào Queue; Sink phải đang dừng (docs, Bước 4 và Bước 5).
   3. Xóa Unique Index của bảng Mirror chính, TRUNCATE các bảng Mirror (chạy lại không nhân đôi).
   4. Đọc JDBC song song theo MA_CD, ghi thẳng sang Mirror, không .cache()/.repartition().
-  5. Tạo lại Unique Index (MA_CD, MA_HO_GD) sau khi nạp, bật lại trigger (cả khi lỗi giữa chừng).
+  5. Tạo lại Unique Index (MA_CD, MA_HO_GD) sau khi nạp, lấy thống kê bảng Mirror chính,
+     bật lại trigger (cả khi lỗi giữa chừng).
   6. Đếm số dòng nguồn (AS OF SCN) và Mirror, lệch thì thoát mã lỗi 1.
 """
 import argparse
@@ -131,6 +132,17 @@ def create_main_index(conn):
         cur.execute(f"CREATE UNIQUE INDEX {MAIN_INDEX} ON {MAIN_MIRROR} (MA_CD, MA_HO_GD)")
 
 
+def gather_main_stats(conn):
+    """Lấy thống kê bảng Mirror chính (số dòng, số MA_CD khác nhau).
+
+    Oracle chỉ tự lấy vào ban đêm. Chưa có thống kê thì mỗi lô Near Real-time quét cả bảng Mirror thay vì
+    đi index: ở 3 triệu công dân 1 lô 5.000 người mất 90 giây, có thống kê còn 4 giây (đo 28/12).
+    no_invalidate => FALSE: bỏ kế hoạch thực thi cũ còn trong bộ nhớ.
+    """
+    with conn.cursor() as cur:
+        cur.execute(f"BEGIN DBMS_STATS.GATHER_TABLE_STATS(USER, '{MAIN_MIRROR}', no_invalidate => FALSE); END;")
+
+
 def load_table(spark, src_conn, source, target, split_col, scn, args):
     props = jdbc_props("src", fetchsize=args.fetchsize)
     schema = custom_schema(src_conn, source)
@@ -195,6 +207,9 @@ def main():
                 t1 = time.time()
                 create_main_index(dst)
                 print(f"  tao {MAIN_INDEX} (MA_CD, MA_HO_GD): {time.time() - t1:.1f}s")
+                t1 = time.time()
+                gather_main_stats(dst)
+                print(f"  lay thong ke {MAIN_MIRROR}: {time.time() - t1:.1f}s")
         finally:
             if has_trigger:
                 set_queue_trigger(dst, True)
