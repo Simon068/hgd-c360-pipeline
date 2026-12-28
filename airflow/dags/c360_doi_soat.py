@@ -1,14 +1,15 @@
 """Đối soát Nguồn <-> Mirror <-> C360 (Đề Phần 3 mục 1): chạy hằng ngày 01:00, chạy tay trước / sau biến động.
 
 Có chỉ tiêu LECH thì task lỗi và thử lại sau 5 phút: lệch do CDC / Near Real-time chưa kịp sẽ tự hết,
-lệch thật thì vẫn lỗi sau hết lượt thử. Kết quả từng lần ở DHUB.RECON_RUN / RECON_KET_QUA.
+lệch thật thì vẫn lỗi sau hết lượt thử. Luồng chưa được dựng lần nào thì bỏ qua.
+Kết quả từng lần ở DHUB.RECON_RUN / RECON_KET_QUA.
 """
 from datetime import timedelta
 
 import pendulum
 from airflow.sdk import DAG, Param, task
 
-from _c360 import doc
+from _c360 import da_khoi_tao, doc
 from generator import db
 
 with DAG(
@@ -42,4 +43,4 @@ with DAG(
             raise RuntimeError(f"Doi soat lan {run_id}: {len(lech)} chi tieu LECH")
         return run_id
 
-    doi_soat()
+    da_khoi_tao() >> doi_soat()
