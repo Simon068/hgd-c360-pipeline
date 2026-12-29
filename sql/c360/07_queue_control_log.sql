@@ -4,6 +4,7 @@
 --
 --   C360_QUEUE        : MA_CD vừa thay đổi trên Mirror, chờ xử lý (trigger 08 ghi vào)
 --   C360_QUEUE_BATCH  : MA_CD của lô đang xử lý (bảng tạm, mỗi phiên thấy riêng, tự xóa khi COMMIT)
+--   C360_QUEUE_LOI    : MA_CD ghi C360 bị lỗi nhiều lần, đã tách khỏi Queue để không chặn người khác
 --   C360_SYNC_CONTROL : đúng 1 dòng, để Full Load và Near Real-time không chạy chồng lên nhau
 --   C360_SYNC_LOG     : nhật ký mỗi lần chạy (BI nhóm 3)
 
@@ -23,6 +24,19 @@ CREATE GLOBAL TEMPORARY TABLE DHUB.C360_QUEUE_BATCH (
     MA_CD         VARCHAR2(30 BYTE)  NOT NULL,
     CONSTRAINT PK_C360_QUEUE_BATCH PRIMARY KEY (MA_CD)
 ) ON COMMIT DELETE ROWS;
+
+
+-- Mỗi MA_CD 1 dòng, còn dòng nghĩa là người đó trên C360 chưa được cập nhật (đối soát báo LECH).
+-- Dòng tự mất khi MA_CD đó được xử lý thành công. Sửa xong nguyên nhân thì EXEC DHUB.C360_XEP_LAI_LOI.
+CREATE TABLE DHUB.C360_QUEUE_LOI (
+    MA_CD         VARCHAR2(30 BYTE)  NOT NULL,
+    LOI           VARCHAR2(2000 BYTE),
+    -- số lần bị tách
+    SO_LAN        NUMBER             DEFAULT 1 NOT NULL,
+    LAN_DAU       DATE               DEFAULT SYSDATE NOT NULL,
+    LAN_CUOI      DATE               DEFAULT SYSDATE NOT NULL,
+    CONSTRAINT PK_C360_QUEUE_LOI PRIMARY KEY (MA_CD)
+);
 
 
 -- TAM_DUNG = 1: Full Load đang chạy (hoặc hỏng giữa chừng), Near Real-time phải đứng yên.
