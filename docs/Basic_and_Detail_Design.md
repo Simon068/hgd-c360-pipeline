@@ -100,7 +100,7 @@ hgd-c360-pipeline/
 │   │   ├── 04_v_nhankhau_hop_le.sql  # Lọc nghiệp vụ + khử trùng
 │   │   ├── 05_v_chuan_hoa.sql        # Chuẩn hóa dữ liệu + DQ_FLAGS
 │   │   ├── 06_c360_table.sql         # Bảng đích C360_THONG_TIN_CA_NHAN
-│   │   ├── 07_queue_control_log.sql  # Queue, Sync Control, Sync Log
+│   │   ├── 07_queue_control_log.sql  # Queue, hồ sơ lỗi, Sync Control, Sync Log
 │   │   ├── 08_trigger_mirror.sql     # Trigger đẩy thay đổi từ Mirror -> Queue
 │   │   ├── 09_full_load.sql          # C360_FULL_LOAD
 │   │   └── 10_near_real_time.sql     # C360_NEAR_REAL_TIME + job/phút; C360_XEP_LAI_NGAY_SINH
@@ -197,6 +197,7 @@ Redo log → Source (Debezium) → topic Kafka → Sink → Mirror. Chỉ bảng
 
 - **Khóa Sink `(MA_CD, MA_HO_GD)`:** một người ở nhiều hộ, khóa chỉ `MA_CD` thì hộ này ghi đè hộ kia. Đổi `MA_CD` là đổi khóa: Debezium gửi xóa khóa cũ + thêm khóa mới.
 - **Source → Full Load → Sink:** Source bật trước (`snapshot.mode = no_data`, đọc từ SCN S), Full Load chụp tại X ≥ S, Sink bật sau cùng. Thay đổi trước X có trong bản chụp, sau X có trong Kafka nên không mất; đoạn S → X có ở cả hai nhưng Sink ghi theo khóa nên không trùng. Giao dịch mở trước S, commit sau S: `internal.log.mining.transaction.snapshot.boundary.mode = all` để Source đọc lại từ đầu (sửa 24/12). DAG `c360_khoi_tao` chạy cả chuỗi (Bước 8).
+- **Vị trí đọc phải thoát trạng thái snapshot** (sửa 29/12): nguồn chưa có thay đổi nào từ lúc tạo Source thì vị trí đọc còn `snapshot_completed = false`. Dừng rồi bật lại lúc này, Debezium chụp lại từ SCN hiện tại, bỏ qua mọi thay đổi trong lúc dừng mà vẫn báo `RUNNING`. `heartbeat.interval.ms = 10000` làm vị trí đọc thoát trạng thái đó dù nguồn không đổi; `wait_snapshot` chờ đến khi thoát hẳn mới cho Full Load chạy.
 - **Dừng và chạy lại:** Connect dừng thì Mirror đứng yên, không báo lỗi. Vị trí đọc lưu trong Kafka, bật lại là đọc tiếp; gửi lặp vài tin nhắn cũng không sai vì ghi theo khóa. Mất thay đổi khi bản lưu redo bị xóa, tin nhắn quá 7 ngày chưa đọc, hoặc container Kafka bị xóa: chạy lại `c360_khoi_tao`. Vùng lưu archive log (FRA) giới hạn 30 GB (nâng từ 10 GB ngày 26/12 để chạy 1 triệu công dân), đầy thì nguồn không ghi được. Image Oracle không có RMAN nên archive log cộng dồn qua các lần chạy; chưa có dọn tự động (sau Batch 02 dùng 6,17 GB).
 - LAG của Sink về 0 chỉ nói Sink đuổi kịp Kafka; vẫn phải so Nguồn với Mirror (Bước 6).
 
@@ -210,10 +211,10 @@ Redo log → Source (Debezium) → topic Kafka → Sink → Mirror. Chỉ bảng
 | `04_v_nhankhau_hop_le.sql` | Lọc nghiệp vụ + khử trùng: mỗi `MA_CD` 1 dòng mới nhất |
 | `05_v_chuan_hoa.sql` | Chuẩn hóa từng cột, gắn `DQ_FLAGS` |
 | `06_c360_table.sql` | Bảng `C360_THONG_TIN_CA_NHAN` (giá trị chuẩn + giá trị gốc) |
-| `07_queue_control_log.sql` | Queue, Sync Control (cờ tạm dừng + khóa), Sync Log |
+| `07_queue_control_log.sql` | Queue, bảng hồ sơ lỗi `C360_QUEUE_LOI`, Sync Control (cờ tạm dừng + khóa), Sync Log |
 | `08_trigger_mirror.sql` | Dòng Mirror đổi thì ghi `MA_CD` vào Queue; đổi `MA_CD` thì ghi cả mã cũ |
 | `09_full_load.sql` | `C360_FULL_LOAD`: nạp lại toàn bộ bảng 06 từ view 05 |
-| `10_near_real_time.sql` | `C360_NEAR_REAL_TIME` + job mỗi phút; `C360_XEP_LAI_NGAY_SINH` |
+| `10_near_real_time.sql` | `C360_NEAR_REAL_TIME` + job mỗi phút; `C360_XEP_LAI_LOI`; `C360_XEP_LAI_NGAY_SINH` |
 
 Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi vào 06`; danh mục đi nhánh `01 → 03 → 02` để 05 tra cứu.
 
@@ -237,6 +238,9 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 
 ### Nạp C360 – Full Load và Near Real-time
 - **Cắt lô (`v_cut`):** lấy `ID` lớn nhất trong Queue lúc bắt đầu; lấy và xóa Queue bằng một lệnh `DELETE ... RETURNING`, nên dòng `ID` nhỏ commit muộn vẫn nằm lại cho lần sau. Mỗi lô tối đa 5.000 dòng, 1 transaction, lỗi thì rollback. Mirror đọc sau khi lấy Queue nên luôn thấy thay đổi đã sinh ra dòng Queue đó.
+- **Tách hồ sơ lỗi** (thêm 29/12, trước đó 1 hồ sơ lỗi chặn mọi hồ sơ phía sau): lô lỗi 2 lần đầu thì để phút sau thử lại, vì có thể chỉ là lỗi tạm thời. Lỗi lần thứ 3 liên tiếp thì chia đôi lô: nửa chạy được commit luôn, nửa lỗi chia tiếp đến khi còn 1 dòng, chuyển `MA_CD` đó sang `C360_QUEUE_LOI` rồi làm tiếp phần còn lại.
+  - Quá 10 hồ sơ lỗi liền nhau, không có hồ sơ nào chạy được xen giữa, thì coi là lỗi chung (hết chỗ, view hỏng): rollback, giữ nguyên Queue, không tách.
+  - Người bị tách giữ giá trị cũ trên C360, đối soát báo `LECH` ở `HO_SO_LOI` đến khi xử lý xong. Sửa nguyên nhân rồi chạy `EXEC DHUB.C360_XEP_LAI_LOI`; người đó có thay đổi mới và ghi được thì cũng tự ra khỏi bảng lỗi. `C360_FULL_LOAD` nạp lại tất cả nên xóa bảng này.
 - **Full Load và khóa** (sửa 24/12, lỗi chạy chồng Near Real-time làm thiếu người): `SELECT ... FOR UPDATE` Sync Control (chờ lô đang dở commit) → `TAM_DUNG = 1` → `TRUNCATE` → xóa Queue đang thấy → xóa C360 lần nữa (phòng 2 Full Load chồng nhau) → nạp từ view 05 → gỡ cờ, `COMMIT`. Hỏng sau `TRUNCATE` thì giữ cờ = 1, sửa rồi chạy lại; hỏng trước `TRUNCATE` thì chỉ gỡ cờ nếu lúc đầu cờ = 0.
 - **`TRUNCATE` không kích hoạt trigger:** nạp lại Mirror hoặc Map thì phải chạy `C360_FULL_LOAD` (DAG tự làm, Bước 8).
 - **Ngày sinh tương lai** (thêm 24/12): qua ngày đó thì view 05 ra ngày sinh nhưng C360 không tự tính lại; `C360_XEP_LAI_NGAY_SINH` đưa các `MA_CD` này vào Queue, DAG `c360_danh_muc` gọi mỗi ngày.
@@ -248,13 +252,17 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 |---|---|---|---|
 | `NGUON_MIRROR` | `SO_DONG` | Số dòng nguồn và Mirror, tổng và theo từng `MA_TINH` gốc | Bằng nhau |
 | `NGUON_MIRROR` | `DO_TRE_GIAY` | `MODIFY_DATE` mới nhất hai bên, số giây thay đổi cũ nhất chưa sang Mirror | Mirror không chậm hơn |
+| `NGUON_MIRROR` | `NOI_DUNG` | Từng dòng, đủ 111 cột, `MINUS` hai chiều (thêm 29/12) | 0 dòng khác |
 | `MIRROR_C360` | `SO_CONG_DAN` | `COUNT(DISTINCT MA_CD)` thỏa lọc trên Mirror và `COUNT(*)` C360 | Bằng nhau (Đề mục 5) |
 | `MIRROR_C360` | `NHIEU_HO_MAU` | Mẫu người có từ 2 hộ: dòng hợp lệ mới nhất so với C360 (`ID`, `MA_HO_GD`, giá trị gốc) | Mẫu khớp hết |
 | `MIRROR_C360` | `CON_SOT` | Người còn trên C360 nhưng không còn dòng hợp lệ trên Mirror | 0 người |
+| `MIRROR_C360` | `NOI_DUNG` | Từng người, đủ 30 cột: view 05 tính từ Mirror so với C360 (thêm 29/12) | 0 người khác |
+| `MIRROR_C360` | `HO_SO_LOI` | Số người trong `C360_QUEUE_LOI` (thêm 29/12) | 0 người |
 | `CHAT_LUONG` | `SACH_HOAN_TOAN`, `CO_LOI` | Số dòng không cờ, số dòng từng cờ | Chỉ thống kê |
 
 - **Đếm số dòng không đủ:** sửa CCCD không đổi số dòng, CDC dừng thì `SO_DONG` vẫn đạt, nên cần `DO_TRE_GIAY`. `SO_CONG_DAN` + `CON_SOT` cùng đạt thì tập người hai bên trùng nhau hoàn toàn.
-- **Độc lập với C360:** `NHIEU_HO_MAU` viết lại bộ lọc và thứ tự chọn dòng theo Đề; mẫu lấy cả người có dòng bị loại (ca phải lùi về dòng cũ, ca phải vắng mặt).
+- **Vì sao cần `NOI_DUNG`:** một thay đổi bị mất rồi thay đổi sau vẫn sang bình thường thì số dòng bằng nhau, độ trễ bằng 0, chỉ so nội dung mới thấy. Dùng để xác nhận dữ liệu sau khi đồng bộ dừng rồi chạy lại. So 1,08 triệu dòng nguồn và Mirror mất 22 giây (Codespaces 4 nhân).
+- **Độc lập với C360:** `NHIEU_HO_MAU` viết lại bộ lọc và thứ tự chọn dòng theo Đề; mẫu lấy cả người có dòng bị loại (ca phải lùi về dòng cũ, ca phải vắng mặt). `NOI_DUNG` của `MIRROR_C360` dùng lại view 05 vì chỉ tìm người C360 chưa cập nhật, không kiểm quy tắc chuẩn hóa.
 - **Thời điểm đọc:** mỗi chỉ tiêu là một câu `INSERT ... SELECT` nên hai bên cùng thời điểm; lệch khi CDC đang ghi thì chạy lại sau vài phút để phân biệt lệch thật với trễ (DAG tự thử lại, Bước 8).
 
 ## Bước 7. BI và API
@@ -343,6 +351,9 @@ Chi tiết kiểm thử toàn trình: [Bao_cao_kiem_thu.md](Bao_cao_kiem_thu.md)
 | Toàn trình (Batch 01) | Script 1 (50.000 công dân) → `c360_khoi_tao` → đối soát → Script 2 → đối soát → API, BI | 9/9 task trong 106 giây; đối soát lần 302, 303 đạt; Mirror = nguồn 103.663 dòng; C360 97.469 dòng, khớp manifest 50.900 dòng; API 17/17; BI = C360; không container nào bị kill |
 | Toàn trình (Batch 02) | Như Batch 01, Script 1 sinh 1 triệu công dân | 9/9 task trong 393 giây (`full_load` 151 giây, `C360_FULL_LOAD` 147 giây); đối soát lần 342, 343 đạt; Mirror = nguồn 1.124.884 dòng; C360 1.024.800 dòng, khớp manifest 50.900 dòng; C360 xong 3 phút 25 giây sau khi Script 2 kết thúc (mỗi lô Near Real-time 16–75 giây); API 17/17; BI = C360; không container nào bị kill |
 | Toàn trình (Batch 03) | Như Batch 02, Script 1 sinh 3 triệu công dân, chạy trên GitHub Codespaces | Đối soát đạt; Mirror = nguồn 3.275.099 dòng; C360 2.977.290 dòng, khớp manifest 50.900 dòng; API 17/17; BI = C360. Full Load cần Airflow 5 GB; Near Real-time đo lại sau khi có thống kê: mỗi lô 0,5–9 giây; dashboard tab 1, 2 quá 60 giây |
+| CDC dừng lâu (29/12, 50.000 công dân) | Dừng Source 40 phút, trong lúc đó nguồn đổi 8 đợt (10.226 dòng nguồn khác Mirror); thêm một lần kill Connect khi nguồn đang ghi | Trước khi sửa: mất toàn bộ thay đổi trong lúc dừng, connector vẫn `RUNNING`. Sau khi sửa: Mirror khớp nguồn từng dòng sau khoảng 31 giây, C360 sau 77 giây, 11.391 mã đúng manifest. Kill Connect: Mirror khớp sau 70 giây, 23.137 mã đúng manifest |
+| Hồ sơ lỗi (29/12) | Giả lập 1 hồ sơ luôn lỗi đứng trước 6.000 hồ sơ; 4 hồ sơ lỗi xen trong 12.000; lỗi tạm thời; lỗi chung | Trước: 6.001 hồ sơ kẹt. Sau: đến lần lỗi thứ 3 tách đúng hồ sơ lỗi, còn lại cập nhật hết; lỗi tạm thời và lỗi chung không tách hồ sơ nào trong 3.000 hồ sơ chờ |
+| Đối soát nội dung (29/12) | Sửa số điện thoại 1 dòng Mirror; sửa số điện thoại 1 người trên C360 | Bản cũ báo `DAT` khi Mirror sai; bản mới bắt được ca C360 và chỉ đúng mã. Lệch Nguồn - Mirror: bản mới đếm đúng số dòng khác khi Source đang dừng |
 | API | Đo lại execution plan khi C360 lên 97.469 dòng | API 1, 3, 4 và API 2 đến 500 mã đi index; API 2 với 1.000 mã Oracle chọn quét full C360; chưa đo lại ở 1 triệu dòng |
 
 ---

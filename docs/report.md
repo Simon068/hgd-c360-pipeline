@@ -1,6 +1,6 @@
 # Các phần có thể gây lỗi khi chạy pipeline
 
-Cập nhật: 28/12/2026. Phạm vi: toàn luồng, từ Nguồn đến C360, đối soát, BI, API, Airflow.
+Cập nhật: 29/12/2026. Phạm vi: toàn luồng, từ Nguồn đến C360, đối soát, BI, API, Airflow.
 
 Hiện tại luồng chạy đúng với 3 triệu công dân tự sinh (Batch 03): Nguồn, Mirror và C360 khớp nhau, đối soát đạt. Trừ các dòng có ghi Batch 03, các điểm dưới đây chưa gây lỗi trên bộ dữ liệu này, nhưng có thể xảy ra với dữ liệu thật hoặc khi vận hành lâu dài.
 
@@ -40,7 +40,7 @@ Có cảnh báo nên ít nguy hiểm hơn, nhưng làm tỷ lệ lỗi cao hơn 
 | Near Real-time | Đẩy vài chục nghìn thay đổi liên tục | Job chạy mỗi phút, nên thay đổi đến sau phải chờ lượt kế tiếp. Batch 03 đo lại: 50.000 người mới lên đủ C360 sau khoảng 2 phút, sát mốc 1–2 phút của Đề mục 5 |
 | Danh mục | Tỉnh, xã thay đổi trong ngày | C360 dùng mã cũ đến lần nạp danh mục 00:30 hôm sau (DAG `c360_danh_muc`) |
 | C360 | Chạy tay `jobs.full_load` mà quên chạy `C360_FULL_LOAD` | C360 giữ kết quả cũ (`TRUNCATE` không kích hoạt trigger). Chạy qua DAG `c360_khoi_tao` thì DAG tự nạp |
-| C360 | Một dòng gây lỗi khi ghi | Cả lô tối đa 5.000 dòng bị chặn, thử lại mỗi phút |
+| C360 | Một dòng gây lỗi khi ghi | Các dòng sau chờ khoảng 3 phút, rồi dòng lỗi bị tách sang `C360_QUEUE_LOI` (sửa 29/12). Người bị tách giữ giá trị cũ, đối soát báo `LECH`, phải sửa nguyên nhân rồi chạy `C360_XEP_LAI_LOI`. Full Load C360 thì chưa tách được: một dòng lỗi vẫn làm hỏng cả lần nạp |
 | C360 | Full Load hỏng giữa chừng | Bảng C360 trống, luồng mỗi phút tạm dừng đến khi chạy lại |
 | API | API 2 tra 1.000 mã một lần | Oracle chọn quét full C360 (đo trên 97.469 dòng), chậm dần khi C360 lớn |
 
@@ -53,6 +53,8 @@ Chưa có cảnh báo gửi đi (email, chat): đối soát lệch hoặc DAG l�
 - Quy mô đã thử lớn nhất là 3 triệu công dân (Batch 03). Quy mô PROD khoảng 138 triệu dòng chưa thử được, vì Oracle Free giới hạn 12 GB dữ liệu.
 
 ## 5. Đã xử lý từ bản 21/12
+- Source dừng khi nguồn chưa có thay đổi nào từ lúc tạo connector: bật lại thì mất mọi thay đổi trong lúc dừng, vẫn báo `RUNNING`. Đã thêm `heartbeat.interval.ms` và cho bước khởi tạo chờ snapshot xong hẳn (29/12).
+- Đối soát chỉ so số lượng: đã thêm so nội dung từng dòng Nguồn ↔ Mirror và Mirror ↔ C360 (29/12).
 - Ngày sinh chưa tới nhưng trong năm hiện tại: view 05 so đủ ngày với `SYSDATE`, chưa tới thì để NULL và gắn `NGAY_SINH_LOI`. Qua ngày đó, `C360_XEP_LAI_NGAY_SINH` (DAG `c360_danh_muc` gọi mỗi ngày) đưa người đó vào Queue để tính lại.
 - Danh mục không được nạp lại: DAG `c360_danh_muc` nạp lại 3 danh mục lúc 00:30 hằng ngày, danh mục đổi thì nạp lại C360.
 - Đối soát chạy tay: DAG `c360_doi_soat` chạy 01:00 hằng ngày, lệch thì task lỗi và thử lại.
