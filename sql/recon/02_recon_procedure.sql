@@ -7,13 +7,17 @@
 --   SELECT * FROM DHUB.RECON_KET_QUA WHERE RUN_ID = (SELECT MAX(ID) FROM DHUB.RECON_RUN) AND KET_QUA <> 'DAT'
 --
 -- 3 nhóm kiểm tra, mỗi chỉ tiêu ghi 1 dòng vào RECON_KET_QUA:
---   1. NGUON_MIRROR : số dòng tổng + theo từng mã tỉnh; độ trễ (thay đổi cũ nhất chưa sang Mirror)
+--   1. NGUON_MIRROR : số dòng tổng + theo từng mã tỉnh; độ trễ (thay đổi cũ nhất chưa sang Mirror);
+--                     nội dung từng dòng, đủ mọi cột
 --   2. MIRROR_C360  : số công dân hợp lệ = số dòng C360; mẫu người nhiều hộ lấy đúng dòng mới nhất,
---                     không còn người đã bị xóa / bị loại trên C360
+--                     không còn người đã bị xóa / bị loại trên C360; nội dung từng người, đủ mọi cột;
+--                     không có hồ sơ lỗi đang bị tách khỏi Queue
 --   3. CHAT_LUONG   : số dòng sạch hoàn toàn, số dòng dính từng cờ (chỉ thống kê)
 --
 -- Độc lập với C360: kiểm tra 2 không dùng lại view 04 / 05, bộ lọc và thứ tự chọn dòng viết lại
 -- theo nguyên văn Đề; dùng lại view thì view sai, đối soát cũng sai theo và vẫn báo khớp.
+-- Riêng NOI_DUNG của nhóm 2 so với view 05: chỉ tiêu này tìm người mà C360 chưa cập nhật theo Mirror
+-- (mất thay đổi trên đường đi), không kiểm quy tắc chuẩn hóa.
 --
 -- Mỗi câu INSERT ... SELECT đọc nguồn và đích trong cùng 1 câu lệnh nên Oracle cho cùng 1 thời điểm
 -- đọc (read consistency), 2 số đếm so với nhau công bằng. Giữa các câu lệnh thì không:
@@ -55,6 +59,23 @@ BEGIN
            || ', Mirror ' || TO_CHAR(m.MX, 'DD/MM HH24:MI:SS')
     FROM (SELECT MAX(MODIFY_DATE) AS MX FROM VSS.VSS_HO_GD_NHANKHAU) n,
          (SELECT MAX(MODIFY_DATE) AS MX FROM DHUB.MIR_VSS_HO_GD_NHANKHAU) m;
+
+    -- Nội dung từng dòng, đủ mọi cột (MINUS hai chiều; cột Mirror giống nguồn 100% nên dùng được SELECT *).
+    -- Số dòng bằng nhau và MODIFY_DATE mới nhất đã theo kịp vẫn chưa đủ: 1 thay đổi bị mất rồi thay đổi sau
+    -- vẫn sang bình thường thì 2 chỉ tiêu trên đều đạt. UNION: dòng khác nội dung có mặt ở cả 2 chiều, đếm 1 lần.
+    INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA, GHI_CHU)
+    WITH khac AS (
+        SELECT MA_CD, MA_HO_GD
+        FROM  (SELECT * FROM VSS.VSS_HO_GD_NHANKHAU MINUS SELECT * FROM DHUB.MIR_VSS_HO_GD_NHANKHAU)
+        UNION
+        SELECT MA_CD, MA_HO_GD
+        FROM  (SELECT * FROM DHUB.MIR_VSS_HO_GD_NHANKHAU MINUS SELECT * FROM VSS.VSS_HO_GD_NHANKHAU)
+    )
+    SELECT v_run, 'NGUON_MIRROR', 'NOI_DUNG', 'TONG', 0, COUNT(*),
+           CASE WHEN COUNT(*) = 0 THEN 'DAT' ELSE 'LECH' END,
+           CASE WHEN COUNT(*) > 0 THEN SUBSTR('Vi du: ' || LISTAGG(CASE WHEN STT <= 20 THEN MA_CD END, ', ')
+                                                WITHIN GROUP (ORDER BY MA_CD), 1, 500) END
+    FROM  (SELECT MA_CD, ROW_NUMBER() OVER (ORDER BY MA_CD) AS STT FROM khac);
 
     -- 2a. Số công dân hợp lệ duy nhất trên Mirror = số dòng C360 (công thức nguyên văn Đề)
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA)
@@ -135,6 +156,35 @@ BEGIN
                  WHERE  m.MA_CD = c.MA_CD
                    AND  NVL(m.TYPEID, 'ZZ') NOT IN ('GT', 'GM', 'GG', 'GK')
                    AND  NVL(m.TRANG_THAI_DUYET, 0) NOT IN (1, 3, 4)));
+
+    -- 2d. Nội dung từng người, đủ mọi cột: người có trên view 05 mà C360 thiếu hoặc khác giá trị nào đó.
+    -- Chiều ngược lại (C360 thừa người) đã có 2c.
+    INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA, GHI_CHU)
+    WITH khac AS (
+        -- view 05 trả đúng tên và thứ tự cột của bảng C360, trừ SYNC_DATE
+        SELECT * FROM DHUB.V_C360_CHUAN_HOA
+        MINUS
+        SELECT MA_CD, MA_CD_OLD, MA_HO_GD, ID, HO_TEN, HO_TEN_KHONG_DAU, GIOI_TINH, IS_ALIVE,
+               NGAY_SINH, NGAY_SINH_GOC, SO_DINH_DANH, SO_CMTND_GOC, SO_DIEN_THOAI,
+               MA_DAN_TOC, TEN_DAN_TOC, MA_QUOC_TICH, TEN_QUOC_TICH,
+               MA_TINH, MA_XA, MA_TINH_GOC, MA_XA_GOC,
+               MA_TINH_LH, MA_XA_LH, MA_TINH_LH_GOC, MA_XA_LH_GOC,
+               MA_TINH_KS, MA_XA_KS, MA_TINH_KS_GOC, MA_XA_KS_GOC, DQ_FLAGS
+        FROM   DHUB.C360_THONG_TIN_CA_NHAN
+    )
+    SELECT v_run, 'MIRROR_C360', 'NOI_DUNG', 'TONG', 0, COUNT(*),
+           CASE WHEN COUNT(*) = 0 THEN 'DAT' ELSE 'LECH' END,
+           CASE WHEN COUNT(*) > 0 THEN SUBSTR('Vi du: ' || LISTAGG(CASE WHEN STT <= 20 THEN MA_CD END, ', ')
+                                                WITHIN GROUP (ORDER BY MA_CD), 1, 500) END
+    FROM  (SELECT MA_CD, ROW_NUMBER() OVER (ORDER BY MA_CD) AS STT FROM khac);
+
+    -- 2e. Hồ sơ lỗi đang bị tách khỏi Queue (10_near_real_time.sql): C360 của những người này chưa cập nhật
+    INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA, GHI_CHU)
+    SELECT v_run, 'MIRROR_C360', 'HO_SO_LOI', 'TONG', 0, COUNT(*),
+           CASE WHEN COUNT(*) = 0 THEN 'DAT' ELSE 'LECH' END,
+           CASE WHEN COUNT(*) > 0 THEN SUBSTR('Vi du: ' || LISTAGG(CASE WHEN STT <= 20 THEN MA_CD END, ', ')
+                                                WITHIN GROUP (ORDER BY MA_CD), 1, 500) END
+    FROM  (SELECT MA_CD, ROW_NUMBER() OVER (ORDER BY MA_CD) AS STT FROM DHUB.C360_QUEUE_LOI);
 
     -- 3. Chất lượng: số dòng sạch hoàn toàn và số dòng dính từng cờ (chỉ thống kê)
     -- GIA_TRI_1 = tổng số dòng C360, GIA_TRI_2 = số dòng của chỉ tiêu

@@ -1,5 +1,5 @@
 slice_name: Lịch sử đối soát ba tầng (nguồn - Mirror - C360)
-description: Mỗi lần chạy thủ tục RECON_CHAY 1 dòng, mới nhất ở trên. Tổng độ lệch = lệch nguồn - Mirror theo tỉnh + lệch Mirror - C360 + mẫu nhiều hộ không khớp + còn sót; không tính độ trễ Mirror, nên lần Lệch chỉ vì Mirror chậm vẫn có tổng độ lệch 0.
+description: Mỗi lần chạy thủ tục RECON_CHAY 1 dòng, mới nhất ở trên. Tổng độ lệch = số bản ghi lệch nguồn - Mirror + số người lệch Mirror - C360 + còn sót; Mirror chậm thì các bản ghi chưa sang cũng nằm trong số này.
 certified_by: null
 certification_details: null
 viz_type: table

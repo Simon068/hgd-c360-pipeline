@@ -84,13 +84,17 @@ FROM   DHUB.C360_QUEUE;
 -- Lịch sử đối soát: mỗi lần chạy RECON_CHAY 1 dòng, các chỉ tiêu của RECON_KET_QUA trải ngang.
 -- LECH_NGUON_MIRROR cộng chênh lệch tuyệt đối của từng mã tỉnh (không lấy dòng TONG: +1 tỉnh này,
 -- -1 tỉnh kia thì tổng vẫn bằng 0).
--- DO_LECH = LECH_NGUON_MIRROR + chênh số công dân Mirror - C360 + số mẫu nhiều hộ không khớp + số người còn sót.
+-- DO_LECH = lệch Nguồn - Mirror + lệch Mirror - C360 + số người còn sót. Mỗi tầng lấy số lớn hơn giữa
+-- số bản ghi khác nội dung và cách đếm số lượng / mẫu: 1 dòng thiếu nằm trong cả hai, cộng lại thì đếm 2 lần.
+-- Lần chạy cũ chưa có chỉ tiêu NOI_DUNG thì chỉ còn cách đếm số lượng / mẫu.
 -- Không trả GHI_CHU: cột này có danh sách MA_CD.
 CREATE OR REPLACE VIEW DHUB.V_BI_RECON AS
 SELECT ID, BAT_DAU, KET_THUC, THOI_GIAN_GIAY, KET_QUA, LOI,
        SO_DONG_NGUON, SO_DONG_MIRROR, LECH_NGUON_MIRROR, SO_TINH_LECH, DO_TRE_GIAY,
        SO_CD_MIRROR, SO_CD_C360, SO_MAU, SO_MAU_KHOP, SO_CON_SOT, TY_LE_SACH, SO_KIEM_TRA_LECH,
-       LECH_NGUON_MIRROR + ABS(SO_CD_MIRROR - SO_CD_C360) + (SO_MAU - SO_MAU_KHOP) + SO_CON_SOT AS DO_LECH
+       GREATEST(LECH_NGUON_MIRROR, NVL(ND_NGUON_MIRROR, 0))
+       + GREATEST(ABS(SO_CD_MIRROR - SO_CD_C360) + (SO_MAU - SO_MAU_KHOP), NVL(ND_MIRROR_C360, 0))
+       + SO_CON_SOT AS DO_LECH
 FROM  (SELECT r.ID, r.BAT_DAU, r.KET_THUC,
               ROUND((r.KET_THUC - r.BAT_DAU) * 86400) AS THOI_GIAN_GIAY,
               r.KET_QUA, r.LOI,
@@ -105,6 +109,8 @@ FROM  (SELECT r.ID, r.BAT_DAU, r.KET_THUC,
               MAX(CASE WHEN k.CHI_TIEU = 'SO_CONG_DAN' THEN k.GIA_TRI_2 END) AS SO_CD_C360,
               MAX(CASE WHEN k.CHI_TIEU = 'NHIEU_HO_MAU' THEN k.GIA_TRI_1 END) AS SO_MAU,
               MAX(CASE WHEN k.CHI_TIEU = 'NHIEU_HO_MAU' THEN k.GIA_TRI_2 END) AS SO_MAU_KHOP,
+              MAX(CASE WHEN k.NHOM = 'NGUON_MIRROR' AND k.CHI_TIEU = 'NOI_DUNG' THEN k.GIA_TRI_2 END) AS ND_NGUON_MIRROR,
+              MAX(CASE WHEN k.NHOM = 'MIRROR_C360' AND k.CHI_TIEU = 'NOI_DUNG' THEN k.GIA_TRI_2 END) AS ND_MIRROR_C360,
               MAX(CASE WHEN k.CHI_TIEU = 'CON_SOT' THEN k.GIA_TRI_2 END) AS SO_CON_SOT,
               CAST(ROUND(100 * MAX(CASE WHEN k.CHI_TIEU = 'SACH_HOAN_TOAN' THEN k.GIA_TRI_2 END)
                              / NULLIF(MAX(CASE WHEN k.CHI_TIEU = 'SACH_HOAN_TOAN' THEN k.GIA_TRI_1 END), 0), 2)
