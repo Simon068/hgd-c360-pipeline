@@ -17,6 +17,7 @@
 
     "snapshot.mode": "no_data",
     "internal.log.mining.transaction.snapshot.boundary.mode": "all",
+    "heartbeat.interval.ms": "10000",
 
     "schema.history.internal.kafka.bootstrap.servers": "${env:KAFKA_BOOTSTRAP_INTERNAL}",
     "schema.history.internal.kafka.topic": "_schema_history_vss",
