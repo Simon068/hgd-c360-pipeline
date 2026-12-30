@@ -91,7 +91,7 @@ hgd-c360-pipeline/
 │   │   └── 04_table_supplemental_log.sql
 │   │
 │   ├── mirror/                       # [Bước 3] Vùng Mirror trên DHUB
-│   │   └── 01_mirror_tables.sql      # 4 bảng MIR_VSS_*, cấu trúc cột giống nguồn
+│   │   └── 01_mirror_tables.sql      # 4 bảng MIR_VSS_*, bảng nhân khẩu giữ 23 cột C360 dùng
 │   │
 │   ├── c360/                         # [Bước 5] Xử lý & đồng bộ C360
 │   │   ├── 01_dm_views.sql           # View tỉnh / xã đang hiệu lực
@@ -103,7 +103,7 @@ hgd-c360-pipeline/
 │   │   ├── 07_queue_control_log.sql  # Queue, hồ sơ lỗi, Sync Control, Sync Log
 │   │   ├── 08_trigger_mirror.sql     # Trigger đẩy thay đổi từ Mirror -> Queue
 │   │   ├── 09_full_load.sql          # C360_FULL_LOAD
-│   │   └── 10_near_real_time.sql     # C360_NEAR_REAL_TIME + job/phút; C360_XEP_LAI_NGAY_SINH
+│   │   └── 10_near_real_time.sql     # C360_NEAR_REAL_TIME + job/phút; C360_XEP_LAI_THEO_NGAY
 │   │
 │   ├── recon/                        # [Bước 6] Đối soát dữ liệu
 │   │   ├── 01_recon_tables.sql       # RECON_RUN, RECON_KET_QUA
@@ -174,16 +174,16 @@ hgd-c360-pipeline/
 - Kafka không gắn volume: chỉ dùng `docker stop` / `docker start`; `docker compose down` làm mất vị trí đọc (Bước 4).
 
 ## Bước 2. Nguồn và dữ liệu giả lập — `sql/source/`, `generator/`
-- **Script 1** (`seed.py`): sinh người sạch (`citizens.py`) rồi mới làm bẩn (`anomalies.py`) theo tỷ lệ ở `config.py`. Mỗi dòng mang tag ca lỗi; `verify_seed.sql` đếm lại độc lập trên DB, phải khớp số Script 1 in ra.
+- **Script 1** (`seed.py`): sinh người sạch (`citizens.py`) rồi mới làm bẩn (`anomalies.py`) theo tỷ lệ ở `config.py`. Sinh và ghi từng khúc 100.000 người nên RAM không tăng theo số người (30/12). Mỗi dòng mang tag ca lỗi; `verify_seed.sql` đếm lại độc lập trên DB, phải khớp số Script 1 in ra.
 - **Script 2** (`delta.py`): 9 kịch bản `INSERT` / `UPDATE` / `DELETE` + lô người mới, mốc thời gian lấy `SYSDATE` của DB, ghi kết quả C360 mong đợi ra `data/delta_<ts>.csv`.
 - **Danh mục thật (từ 22/12):** 3 CSV helper gửi, không lên Git. Chỗ lệch Đề mục 2.4 thì theo dữ liệu thật: không có `STATUS` (ghi NULL); mã tỉnh 2 số, tỉnh / xã phân biệt bằng `IS_CAP_XA`; không có xã cũ tách sang từ 2 xã trở lên nên Script 1 thêm 2 ca mơ hồ (`00006`, `11956`); dân tộc Kinh 85% (giả định).
 
 ## Bước 3. Full Load Nguồn → Mirror — `sql/mirror/`, `jobs/full_load.py`
-- Mirror: 4 bảng `MIR_VSS_*`, cột giống nguồn 100% để Full Load và Sink map theo tên cột.
+- Mirror: 4 bảng `MIR_VSS_*`. Bảng nhân khẩu chỉ lấy 23 / 111 cột mà C360 dùng (30/12), tên và kiểu giữ như nguồn để Full Load và Sink map theo tên; 3 danh mục lấy đủ cột. Kéo đủ 111 cột thì Full Load, CDC và đối soát phải xử lý thêm 88 cột không ai đọc. Đổi lại, sau này cần thêm cột thì phải thêm vào Mirror rồi nạp lại.
 - **Phẳng, không partition** (Đề Phần 1 mục 2): mọi thao tác trên Mirror đi theo `MA_CD` (Sink, trigger, Near Real-time, đối soát), chia theo `MA_TINH` không giúp gì; `MA_TINH` lại bẩn (`34`, `034`, `00TTT`, rỗng), bảng nguồn cũng chỉ có partition `P_DEFAULT`.
 - **Unique Index `(MA_CD, MA_HO_GD)` tạo sau khi nạp:** do `full_load.py` quản lý, không nằm trong DDL; trùng khóa của Sink.
-- **Lấy thống kê bảng Mirror sau khi tạo index** (`DBMS_STATS`, thêm 28/12): Oracle chỉ tự lấy vào ban đêm. Chưa có thống kê thì Oracle đổi `CROSS APPLY` của procedure 10 thành quét cả Mirror. Ở 3 triệu công dân, `MERGE` + `DELETE` của 1 lô 5.000 người mất 90,6 giây khi chưa có thống kê, 3,7 giây khi có.
-- Các bước: SCN X = `max(SCN hiện tại, --min-scn S)` → tắt trigger Queue → xóa index, `TRUNCATE` → Spark đọc `AS OF SCN X`, chia theo `ORA_HASH(MA_CD, n-1) = i`, ghi thẳng, không `.cache()` / `.repartition()` → tạo lại index, bật trigger (cả khi lỗi) → so số dòng, lệch thì thoát mã 1. Cột `NUMBER` không precision đọc thành `DECIMAL(38,0)`.
+- **Lấy thống kê bảng Mirror sau khi tạo index** (`DBMS_STATS`, thêm 28/12): Oracle chỉ tự lấy vào ban đêm. Chưa có thống kê thì Oracle dễ chọn sai cách đọc (quét cả bảng thay vì đi index).
+- Các bước: SCN X = `max(SCN hiện tại, --min-scn S)` → tắt trigger Queue → xóa index, `TRUNCATE` → Spark đọc `AS OF SCN X`, chia theo `ORA_HASH(MA_CD, n-1) = i` (`--num-partitions` phần, `--threads` phần chạy cùng lúc), ghi thẳng, không `.cache()` / `.repartition()` → tạo lại index, bật trigger (cả khi lỗi) → so số dòng, lệch thì thoát mã 1. Cột `NUMBER` không precision đọc thành `DECIMAL(38,0)`.
 
 ## Bước 4. CDC Nguồn → Mirror — `sql/cdc/`, `jobs/cdc_connectors.py`
 Redo log → Source (Debezium) → topic Kafka → Sink → Mirror. Chỉ bảng nhân khẩu; 3 danh mục nạp lại hằng ngày (Bước 8).
@@ -191,14 +191,14 @@ Redo log → Source (Debezium) → topic Kafka → Sink → Mirror. Chỉ bảng
 | Chuẩn bị Oracle | Vì sao |
 |---|---|
 | `01` Bật ARCHIVELOG | Redo xoay vòng bị ghi đè; có bản lưu thì Debezium dừng một lúc vẫn đọc bù được |
-| `02` Redo 3 nhóm × 200 MB | Redo nhỏ đổi file liên tục, Debezium đọc chậm khi dữ liệu dồn dập |
+| `02` Redo 6 nhóm × 200 MB | Redo nhỏ đổi file liên tục, Debezium đọc chậm khi dữ liệu dồn dập. Từ 3 lên 6 nhóm (30/12): nhóm Debezium đang đọc ít bị ghi đè hơn (`ORA-01368`) |
 | `03` User riêng cho Debezium | Tách khỏi tài khoản nguồn; chỉ có quyền đọc log, đọc bảng |
 | `04` Supplemental log `ALL COLUMNS` | Nguồn không có khóa chính; redo thiếu cột thì không biết dòng nào bị sửa |
 
 - **Khóa Sink `(MA_CD, MA_HO_GD)`:** một người ở nhiều hộ, khóa chỉ `MA_CD` thì hộ này ghi đè hộ kia. Đổi `MA_CD` là đổi khóa: Debezium gửi xóa khóa cũ + thêm khóa mới.
 - **Source → Full Load → Sink:** Source bật trước (`snapshot.mode = no_data`, đọc từ SCN S), Full Load chụp tại X ≥ S, Sink bật sau cùng. Thay đổi trước X có trong bản chụp, sau X có trong Kafka nên không mất; đoạn S → X có ở cả hai nhưng Sink ghi theo khóa nên không trùng. Giao dịch mở trước S, commit sau S: `internal.log.mining.transaction.snapshot.boundary.mode = all` để Source đọc lại từ đầu (sửa 24/12). DAG `c360_khoi_tao` chạy cả chuỗi (Bước 8).
 - **Vị trí đọc phải thoát trạng thái snapshot** (sửa 29/12): nguồn chưa có thay đổi nào từ lúc tạo Source thì vị trí đọc còn `snapshot_completed = false`. Dừng rồi bật lại lúc này, Debezium chụp lại từ SCN hiện tại, bỏ qua mọi thay đổi trong lúc dừng mà vẫn báo `RUNNING`. `heartbeat.interval.ms = 10000` làm vị trí đọc thoát trạng thái đó dù nguồn không đổi; `wait_snapshot` chờ đến khi thoát hẳn mới cho Full Load chạy.
-- **Dừng và chạy lại:** Connect dừng thì Mirror đứng yên, không báo lỗi. Vị trí đọc lưu trong Kafka, bật lại là đọc tiếp; gửi lặp vài tin nhắn cũng không sai vì ghi theo khóa. Mất thay đổi khi bản lưu redo bị xóa, tin nhắn quá 7 ngày chưa đọc, hoặc container Kafka bị xóa: chạy lại `c360_khoi_tao`. Vùng lưu archive log (FRA) giới hạn 30 GB (nâng từ 10 GB ngày 26/12 để chạy 1 triệu công dân), đầy thì nguồn không ghi được. Image Oracle không có RMAN nên archive log cộng dồn qua các lần chạy; chưa có dọn tự động (sau Batch 02 dùng 6,17 GB).
+- **Dừng và chạy lại:** Connect dừng thì Mirror đứng yên, không báo lỗi. Vị trí đọc lưu trong Kafka, bật lại là đọc tiếp; gửi lặp vài tin nhắn cũng không sai vì ghi theo khóa. Mất thay đổi khi bản lưu redo bị xóa, tin nhắn quá 7 ngày chưa đọc, hoặc container Kafka bị xóa: chạy lại `c360_khoi_tao`. Vùng lưu archive log (FRA) giới hạn 80 GB (nâng từ 30 GB ngày 30/12 để chạy trên 8 triệu dòng), đầy thì nguồn không ghi được. Image Oracle không có RMAN nên archive log cộng dồn qua các lần chạy; chưa có dọn tự động (sau Batch 02 dùng 6,17 GB).
 - LAG của Sink về 0 chỉ nói Sink đuổi kịp Kafka; vẫn phải so Nguồn với Mirror (Bước 6).
 
 ## Bước 5. Chuẩn hóa C360 — `sql/c360/`
@@ -208,13 +208,13 @@ Redo log → Source (Debezium) → topic Kafka → Sink → Mirror. Chỉ bảng
 | `01_dm_views.sql` | View tỉnh / xã đang hiệu lực (tỉnh `IS_CAP_XA = 0`, xã `IS_CAP_XA = 1` có tỉnh cha đang hiệu lực) |
 | `02_map_tables.sql` | 2 bảng Map mã gốc → mã hiện hành (`HIEN_HANH` / `SAP_NHAP` / `MO_HO`) |
 | `03_refresh_map.sql` | `C360_REFRESH_MAP`: `DELETE` + `INSERT` trong 1 transaction; danh mục trống thì giữ Map cũ |
-| `04_v_nhankhau_hop_le.sql` | Lọc nghiệp vụ + khử trùng: mỗi `MA_CD` 1 dòng mới nhất |
+| `04_v_nhankhau_hop_le.sql` | Lọc nghiệp vụ + khử trùng: mỗi `MA_CD` 1 dòng mới nhất. `MODIFY_DATE` từ ngày mai trở đi coi như không có ngày sửa |
 | `05_v_chuan_hoa.sql` | Chuẩn hóa từng cột, gắn `DQ_FLAGS` |
 | `06_c360_table.sql` | Bảng `C360_THONG_TIN_CA_NHAN` (giá trị chuẩn + giá trị gốc) |
-| `07_queue_control_log.sql` | Queue, bảng hồ sơ lỗi `C360_QUEUE_LOI`, Sync Control (cờ tạm dừng + khóa), Sync Log |
+| `07_queue_control_log.sql` | Queue, bảng hồ sơ lỗi `C360_QUEUE_LOI`, Sync Control (cờ tạm dừng + khóa), Sync Log; `C360_DA_XOA` (người đã rời C360, cho API 4); `C360_TH_DAN_CU`, `C360_TH_DQ` (số đếm sẵn cho BI) |
 | `08_trigger_mirror.sql` | Dòng Mirror đổi thì ghi `MA_CD` vào Queue; đổi `MA_CD` thì ghi cả mã cũ |
-| `09_full_load.sql` | `C360_FULL_LOAD`: nạp lại toàn bộ bảng 06 từ view 05 |
-| `10_near_real_time.sql` | `C360_NEAR_REAL_TIME` + job mỗi phút; `C360_XEP_LAI_LOI`; `C360_XEP_LAI_NGAY_SINH` |
+| `09_full_load.sql` | `C360_FULL_LOAD`: nạp lại toàn bộ bảng 06 từ view 05; `V_C360_TH_KHOA`, `C360_TONG_HOP_LAI`: tính lại 2 bảng tổng hợp |
+| `10_near_real_time.sql` | `C360_NEAR_REAL_TIME` + job mỗi phút; `C360_XEP_LAI_LOI`; `C360_XEP_LAI_THEO_NGAY` |
 
 Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi vào 06`; danh mục đi nhánh `01 → 03 → 02` để 05 tra cứu.
 
@@ -223,27 +223,31 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 | Nhóm | Quy tắc | Cờ khi lỗi |
 |---|---|---|
 | Xã | Bù số 0 đầu đủ 5 số → tra Map xã | `XA_MO_HO` hoặc `XA_KHONG_MAP` |
-| Tỉnh | Lấy theo xã; xã không ra tỉnh thì tra Map tỉnh từ mã khai báo (2 số) | `TINH_KHONG_MAP` |
+| Tỉnh | Lấy theo xã; xã không ra tỉnh thì tra Map tỉnh từ mã khai báo (2 số). `00TTT` / `000` / `00` là có khai báo nhưng không xác định | `TINH_KHONG_MAP` |
 | Tỉnh lệch xã | So tỉnh theo xã với tỉnh khai báo **sau khi map** (`34TTT` và xã Hưng Yên là khớp) | `TINH_LECH_XA` |
 | Giá trị gốc | Giữ nguyên ở các cột `*_GOC` (3 nhóm địa chỉ, ngày sinh) | – |
 | Họ tên | Cắt khoảng trắng thừa; `HO_TEN_KHONG_DAU` viết hoa | – |
 | Ngày sinh | `YYYYMMDD` / `YYYYMM` / `YYYY`, đúng lịch, từ năm 1900 đến `SYSDATE` (giả định) | `NGAY_SINH_LOI` |
-| Số định danh | `SO_CCCD` đủ 12 số, không thì `SO_CMTND` đủ 12 số | `KHONG_SO_DINH_DANH` |
-| SĐT | Bỏ khoảng trắng, `84` / `840` → `0`, bù số 0 thiếu, 10–11 số | `SDT_LOI` |
+| Số định danh | Bỏ ký tự ngăn cách; `SO_CCCD` hợp lệ, không thì `SO_CMTND` hợp lệ. Hợp lệ = 12 số, 3 số đầu khác `000`, số thứ 4 từ 0 đến 3 (thế kỷ + giới tính), không phải 1 số lặp lại 12 lần | `KHONG_SO_DINH_DANH` |
+| SĐT | Bỏ ký tự ngăn cách, `84` / `840` → `0`, bù số 0 thiếu; 10 số đầu 02–09 hoặc 11 số đầu 01–08 (`0000000000` là sai) | `SDT_LOI` |
 | Quốc tịch | Join theo `MA` hoặc `ID` | `QUOC_TICH_KHONG_MAP` |
 | Dân tộc | Join theo `ID` (1 `MA` có nhiều dòng sẽ nhân đôi người) | `DAN_TOC_KHONG_MAP` |
 
-- Áp dụng cho cả 3 nhóm địa chỉ (thường trú, `_LH`, `_KS`); mỗi cờ ghi 1 lần, nối bằng `;`, tên cờ theo Đề Phần 3 mục 2. Cột chuẩn NULL thì **luôn có cờ**; không đẩy giá trị gốc sang cột chuẩn.
-- View chỉ `LEFT JOIN` theo khóa, không gộp nhóm, để lọc được theo `MA_CD`. Procedure 10 đọc view qua `Queue CROSS APPLY (view 05 theo MA_CD)` để đi index; `WHERE MA_CD IN (SELECT ... FROM Queue)` làm Oracle quét cả Mirror.
+- Áp dụng cho cả 3 nhóm địa chỉ (thường trú, `_LH`, `_KS`); mỗi cờ ghi 1 lần, nối bằng `;`, tên cờ theo Đề Phần 3 mục 2. Không đẩy giá trị gốc sang cột chuẩn.
+- **Cờ chỉ báo giá trị sai** (sửa 30/12): nguồn để trống thì cột chuẩn cũng NULL và không gắn cờ; riêng `KHONG_SO_DINH_DANH` vẫn gắn khi thiếu số định danh. Trên 48.817 người so với bản cũ: 29 cột giá trị giống hệt, `XA_KHONG_MAP` bớt 1.792, `NGAY_SINH_LOI` bớt 1.505, `TINH_KHONG_MAP` bớt 72, tất cả là ô nguồn để trống.
+- View chỉ `LEFT JOIN` theo khóa, không gộp nhóm, để lọc được theo `MA_CD`. Procedure 10 `JOIN` lô Queue với view 05 kèm hint `LEADING` / `USE_NL` / `NO_MERGE` / `PUSH_PRED` để hỏi view theo từng `MA_CD` (đi index). Không có hint thì Oracle quét cả Mirror: bộ lọc nghiệp vụ dùng `NVL` / `UPPER` / `TRIM` nên nó đoán chỉ còn vài dòng, tưởng quét là rẻ. View 04 có thêm hint `DYNAMIC_SAMPLING` để Full Load và đối soát ước lượng đúng số dòng. Câu tìm người rời C360 cũng đi từ lô Queue rồi `NOT EXISTS` trên view 04; viết `C360 WHERE MA_CD IN (...)` thì mỗi lô quét cả bảng C360 (7,7 triệu người: 63–75 giây một lô, sau khi sửa 5–11 giây).
 
 ### Nạp C360 – Full Load và Near Real-time
 - **Cắt lô (`v_cut`):** lấy `ID` lớn nhất trong Queue lúc bắt đầu; lấy và xóa Queue bằng một lệnh `DELETE ... RETURNING`, nên dòng `ID` nhỏ commit muộn vẫn nằm lại cho lần sau. Mỗi lô tối đa 5.000 dòng, 1 transaction, lỗi thì rollback. Mirror đọc sau khi lấy Queue nên luôn thấy thay đổi đã sinh ra dòng Queue đó.
 - **Tách hồ sơ lỗi** (thêm 29/12, trước đó 1 hồ sơ lỗi chặn mọi hồ sơ phía sau): lô lỗi 2 lần đầu thì để phút sau thử lại, vì có thể chỉ là lỗi tạm thời. Lỗi lần thứ 3 liên tiếp thì chia đôi lô: nửa chạy được commit luôn, nửa lỗi chia tiếp đến khi còn 1 dòng, chuyển `MA_CD` đó sang `C360_QUEUE_LOI` rồi làm tiếp phần còn lại.
   - Quá 10 hồ sơ lỗi liền nhau, không có hồ sơ nào chạy được xen giữa, thì coi là lỗi chung (hết chỗ, view hỏng): rollback, giữ nguyên Queue, không tách.
-  - Người bị tách giữ giá trị cũ trên C360, đối soát báo `LECH` ở `HO_SO_LOI` đến khi xử lý xong. Sửa nguyên nhân rồi chạy `EXEC DHUB.C360_XEP_LAI_LOI`; người đó có thay đổi mới và ghi được thì cũng tự ra khỏi bảng lỗi. `C360_FULL_LOAD` nạp lại tất cả nên xóa bảng này.
-- **Full Load và khóa** (sửa 24/12, lỗi chạy chồng Near Real-time làm thiếu người): `SELECT ... FOR UPDATE` Sync Control (chờ lô đang dở commit) → `TAM_DUNG = 1` → `TRUNCATE` → xóa Queue đang thấy → xóa C360 lần nữa (phòng 2 Full Load chồng nhau) → nạp từ view 05 → gỡ cờ, `COMMIT`. Hỏng sau `TRUNCATE` thì giữ cờ = 1, sửa rồi chạy lại; hỏng trước `TRUNCATE` thì chỉ gỡ cờ nếu lúc đầu cờ = 0.
+  - Người bị tách giữ giá trị cũ trên C360, đối soát báo `LECH` ở `HO_SO_LOI` đến khi xử lý xong. Sửa nguyên nhân rồi chạy `EXEC DHUB.C360_XEP_LAI_LOI`; người đó có thay đổi mới và ghi được thì cũng tự ra khỏi bảng lỗi. `C360_FULL_LOAD` nạp lại tất cả nên xóa bảng này rồi ghi lại hồ sơ nào vẫn hỏng.
+- **Full Load gặp hồ sơ hỏng** (thêm 30/12): `LOG ERRORS` bỏ qua hồ sơ đó, chuyển sang `C360_QUEUE_LOI`, những người còn lại vẫn nạp; Sync Log ghi số hồ sơ lỗi. Quá 1.000 hồ sơ thì coi là lỗi chung: dừng, báo lỗi.
+- **Full Load và khóa** (sửa 24/12, lỗi chạy chồng Near Real-time làm thiếu người): `SELECT ... FOR UPDATE` Sync Control (chờ lô đang dở commit) → `TAM_DUNG = 1` → ghi người sắp rời C360 vào `C360_DA_XOA` → `TRUNCATE` → xóa Queue đang thấy → xóa C360 lần nữa (phòng 2 Full Load chồng nhau) → nạp từ view 05, `COMMIT` → tính lại bảng tổng hợp, gỡ cờ, `COMMIT`. Tách 2 lần `COMMIT` vì Oracle không cho đọc bảng vừa `INSERT APPEND` trong cùng transaction. Hỏng sau `TRUNCATE` thì giữ cờ = 1, sửa rồi chạy lại; hỏng trước `TRUNCATE` thì chỉ gỡ cờ nếu lúc đầu cờ = 0.
 - **`TRUNCATE` không kích hoạt trigger:** nạp lại Mirror hoặc Map thì phải chạy `C360_FULL_LOAD` (DAG tự làm, Bước 8).
-- **Ngày sinh tương lai** (thêm 24/12): qua ngày đó thì view 05 ra ngày sinh nhưng C360 không tự tính lại; `C360_XEP_LAI_NGAY_SINH` đưa các `MA_CD` này vào Queue, DAG `c360_danh_muc` gọi mỗi ngày.
+- **Quy tắc phụ thuộc hôm nay:** ngày sinh ở tương lai (view 05), `MODIFY_DATE` ở tương lai (view 04) và nhóm tuổi đổi khi sang ngày / năm mới, C360 không tự tính lại. `C360_XEP_LAI_THEO_NGAY` (DAG `c360_danh_muc` gọi mỗi ngày) xét từ `NGAY_TINH` trong Sync Control đến hôm nay, đưa các `MA_CD` này vào Queue; sang năm mới thì tính lại bảng tổng hợp. Lỡ vài ngày thì lần sau vẫn đủ.
+- **Bảng tổng hợp cho BI** (thêm 30/12): `C360_TH_DAN_CU` (tỉnh × xã × nhóm tuổi × giới tính × tình trạng sống × loại giấy tờ), `C360_TH_DQ` (tỉnh × chuỗi cờ). Near Real-time trừ ô cũ, cộng ô mới của từng người trong **cùng transaction** với C360, nên không có job làm mới riêng và không lệch với C360. Nhóm tuổi tính theo năm của `NGAY_TINH`, không theo `SYSDATE`, để ô bị trừ đúng là ô đã cộng.
+- **`C360_DA_XOA`:** người rời C360 (bị xóa, bị loại, đổi mã), qua Near Real-time hay Full Load; quay lại C360 thì ra khỏi bảng.
 
 ## Bước 6. Đối soát — `sql/recon/`
 Đề Phần 3 mục 1. `DHUB.RECON_CHAY(p_so_mau)` (mặc định mẫu 1.000 người) ghi `RECON_RUN` (mỗi lần chạy: `DAT` / `LECH` / `LOI`) và `RECON_KET_QUA` (mỗi chỉ tiêu một dòng, `GHI_CHU` ghi mã lệch).
@@ -252,12 +256,14 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 |---|---|---|---|
 | `NGUON_MIRROR` | `SO_DONG` | Số dòng nguồn và Mirror, tổng và theo từng `MA_TINH` gốc | Bằng nhau |
 | `NGUON_MIRROR` | `DO_TRE_GIAY` | `MODIFY_DATE` mới nhất hai bên, số giây thay đổi cũ nhất chưa sang Mirror | Mirror không chậm hơn |
-| `NGUON_MIRROR` | `NOI_DUNG` | Từng dòng, đủ 111 cột, `MINUS` hai chiều (thêm 29/12) | 0 dòng khác |
+| `NGUON_MIRROR` | `NOI_DUNG` | Từng dòng, đủ 23 cột của Mirror; gộp 2 bảng rồi tìm dòng chỉ có ở 1 bên (thêm 29/12, đổi 30/12) | 0 dòng khác |
 | `MIRROR_C360` | `SO_CONG_DAN` | `COUNT(DISTINCT MA_CD)` thỏa lọc trên Mirror và `COUNT(*)` C360 | Bằng nhau (Đề mục 5) |
 | `MIRROR_C360` | `NHIEU_HO_MAU` | Mẫu người có từ 2 hộ: dòng hợp lệ mới nhất so với C360 (`ID`, `MA_HO_GD`, giá trị gốc) | Mẫu khớp hết |
 | `MIRROR_C360` | `CON_SOT` | Người còn trên C360 nhưng không còn dòng hợp lệ trên Mirror | 0 người |
 | `MIRROR_C360` | `NOI_DUNG` | Từng người, đủ 30 cột: view 05 tính từ Mirror so với C360 (thêm 29/12) | 0 người khác |
 | `MIRROR_C360` | `HO_SO_LOI` | Số người trong `C360_QUEUE_LOI` (thêm 29/12) | 0 người |
+| `MIRROR_C360` | `BANG_TONG_HOP` | Từng ô của 2 bảng tổng hợp so với đếm lại C360 (thêm 30/12) | 0 ô khác |
+| `MIRROR_C360` | `DA_XOA` | Người vừa ở `C360_DA_XOA` vừa ở C360 (thêm 30/12) | 0 người |
 | `CHAT_LUONG` | `SACH_HOAN_TOAN`, `CO_LOI` | Số dòng không cờ, số dòng từng cờ | Chỉ thống kê |
 
 - **Đếm số dòng không đủ:** sửa CCCD không đổi số dòng, CDC dừng thì `SO_DONG` vẫn đạt, nên cần `DO_TRE_GIAY`. `SO_CONG_DAN` + `CON_SOT` cùng đạt thì tập người hai bên trùng nhau hoàn toàn.
@@ -268,7 +274,7 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 ## Bước 7. BI và API
 
 ### 7.1 Dashboard BI — `sql/bi/`, `docker/superset/`
-Đề Phần 3 mục 2. **Chọn View, không dùng bảng tổng hợp:** bảng tổng hợp cần job làm mới và cộng thêm độ trễ; view tính lại mỗi lần truy vấn nên luôn khớp C360. Đã chạy với C360 khoảng 100.000 dòng (Batch 01) và 1 triệu dòng (Batch 02); chưa đo thời gian truy vấn của từng biểu đồ.
+Đề Phần 3 mục 2. View đọc 2 bảng tổng hợp ở Bước 5 (đổi 30/12, trước đó view đếm lại C360 mỗi lần truy vấn): dashboard có 34 truy vấn, ở vài triệu người mỗi truy vấn phải quét cả C360. Tên view và tên cột giữ nguyên nên dashboard không phải sửa.
 
 | View | File | Nhóm | Mỗi dòng là |
 |---|---|---|---|
@@ -282,7 +288,7 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 | `V_BI_QUEUE` | 02 | 3 | Đúng 1 dòng: số mã và số dòng đang chờ trong hàng đợi Near Real-time (không trả `MA_CD`) |
 | `V_BI_RECON` | 02 | 3 | Một lần chạy `RECON_CHAY`: chỉ tiêu chính của 3 tầng, số kiểm tra lệch, tổng độ lệch (không trả `GHI_CHU` vì chứa `MA_CD`) |
 
-- Không map được địa bàn thì xếp vào `(khong xac dinh)`, nên tổng dashboard luôn bằng số dòng C360. Tên tỉnh / xã lấy theo danh mục còn hiệu lực tại `SYSDATE` (`V_C360_DM_TINH_HL`, `V_C360_DM_XA_HL`), nên đơn vị vừa hết hiệu lực mà Map chưa làm mới cũng hiện "Chưa xác định". Nhóm tuổi tính từ 4 ký tự đầu `NGAY_SINH` (có thể chỉ có năm). Quy ước dữ liệu giả lập: `GIOI_TINH` `'1'` Nam / `'0'` Nữ, `IS_ALIVE` `'1'` còn sống / `'0'` đã mất, khác là `Khong ro`. Quy tắc nhóm tuổi, giới tính, tình trạng sống, loại giấy tờ viết ở cả 01 và 02: sửa một nơi phải sửa nơi kia (25/12 đối chiếu `MINUS` giữa `V_BI_DAN_CU` và 2 view của 01 ra 0 dòng).
+- Không map được địa bàn thì xếp vào `(khong xac dinh)`, nên tổng dashboard luôn bằng số dòng C360. Tên tỉnh / xã lấy theo danh mục còn hiệu lực tại `SYSDATE` (`V_C360_DM_TINH_HL`, `V_C360_DM_XA_HL`), nên đơn vị vừa hết hiệu lực mà Map chưa làm mới cũng hiện "Chưa xác định". Nhóm tuổi tính từ 4 ký tự đầu `NGAY_SINH` (có thể chỉ có năm). Quy ước dữ liệu giả lập: `GIOI_TINH` `'1'` Nam / `'0'` Nữ, `IS_ALIVE` `'1'` còn sống / `'0'` đã mất, khác là `Khong ro`. Quy tắc nhóm tuổi, giới tính, tình trạng sống, loại giấy tờ chỉ viết ở `V_C360_TH_KHOA` (`09_full_load.sql`).
 - **Tỷ lệ theo cờ ở `V_BI_DQ_TINH_CO`:** `TONG_DONG` lặp lại tổng số người của tỉnh ở mọi dòng. Metric chọn dòng bằng `CASE WHEN THU_TU = ...` (tử số lấy dòng của cờ, mẫu số lấy `TONG_DONG` của dòng `THU_TU = 0`), nên ra đúng tỷ lệ của bất kỳ nhóm tỉnh nào đang lọc. Cờ tỉnh / xã bật khi lỗi ở bất kỳ nhóm nào trong 3 nhóm địa chỉ, còn tỉnh của dòng là tỉnh thường trú, nên tỉnh có thật vẫn có người "có địa chỉ không xác định tỉnh" (25/12: 756 trong 1.131 người).
 - **Danh sách 9 cờ** viết ở 8 nơi, thêm / bớt cờ phải sửa đủ: `05_v_chuan_hoa.sql` (nơi gắn cờ), `V_BI_DQ_CO`, `V_BI_DQ_TINH_CO`, `02_recon_procedure.sql`, nhãn `CO_LOI_HT` và `CO_LOI_TL` của dataset `v_bi_dq_co`, `CO_LOI_HT` của dataset `v_bi_dq_tinh_co`, 9 cột của chart ma trận lỗi `tq_233`.
 - **Dashboard chính** `C360 - Nhân khẩu, định danh và chất lượng dữ liệu` (`dashboards/C360_tong_quan.yaml`, 24 biểu đồ `charts/tq_*.yaml`), 3 tab theo 3 nhóm của Đề Phần 3 mục 2, bố cục theo ảnh mẫu (25/12): đầu tab 4 thẻ số, rồi biểu đồ, rồi bảng; cuối tab có khối Markdown giải thích cách đọc (Superset 6.1 không hiện mô tả biểu đồ trên dashboard). Metric gộp bằng `SUM` vì view đã gộp sẵn; thẻ số của tab 3 dùng `MAX` (lô gần nhất, hàng đợi) hoặc `KEEP (DENSE_RANK LAST ORDER BY ID)` (lần đối soát gần nhất).
@@ -305,24 +311,24 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 | 1. `GET /api/v1/ca-nhan/{ma}` | `tra_cuu` | 1 câu `UNION ALL` dò `MA_CD` → `MA_CD_OLD` → `SO_DINH_DANH`, lấy tầng đầu có kết quả; không thấy 404, khớp từ 2 người 409 kèm ứng viên | PK, `IX_C360_MA_CD_OLD`, `IX_C360_SO_DINH_DANH` |
 | 2. `POST /api/v1/ca-nhan/tra-cuu-lo` | `tra_cuu_lo` | Tối đa 1.000 mã (quá thì 422), mỗi mã trả như API 1 | Như API 1 |
 | 3. `GET /api/v1/ca-nhan/tim-kiem` | `tim_kiem` | Bỏ dấu bằng đúng biểu thức của view 05; ngày sinh khớp phần đầu; tối đa 100 dòng | `IX_C360_TEN_NGAY_SINH` |
-| 4. `GET /api/v1/ca-nhan/thay-doi` | `thay_doi` | Con trỏ `(SYNC_DATE, ID)` base64, chỉ trả dòng có `SYNC_DATE` cũ hơn 120 giây | `IX_C360_SYNC_DATE_ID` |
+| 4. `GET /api/v1/ca-nhan/thay-doi` | `thay_doi` | Con trỏ `(SYNC_DATE, ID)` base64, chỉ trả dòng có `SYNC_DATE` cũ hơn 120 giây. `THAO_TAC` = `U` (mới / đổi, đủ trường) hoặc `D` (không còn trên C360, chỉ có mã, `ID`, `SYNC_DATE`) | `IX_C360_SYNC_DATE_ID`, `IX_C360_DA_XOA_SYNC_DATE_ID` |
 
-- **Con trỏ cần cả `ID`:** Full Load ghi cùng một `SYNC_DATE` cho cả bảng. **Trễ 120 giây:** lô Near Real-time chưa commit thì chưa ai thấy; trả ngay thì con trỏ vượt qua và bỏ sót mãi mãi.
+- **Con trỏ cần cả `ID`:** Full Load ghi cùng một `SYNC_DATE` cho cả bảng. **Trễ 120 giây:** lô Near Real-time chưa commit thì chưa ai thấy; trả ngay thì con trỏ vượt qua và bỏ sót mãi mãi. Con trỏ kèm `MA_CD` cho trường hợp `ID` trống hoặc trùng (nguồn không ràng buộc). Điều kiện sau con trỏ tách thành 3 khoảng, mỗi khoảng đi thẳng tới chỗ cần đọc trong index, để trang cuối không chậm hơn trang đầu (sửa 30/12).
 - **`IN (...)` làm tròn 1 / 10 / 100 / 1.000 tham số:** chỉ 4 câu SQL khác nhau, Oracle dùng lại execution plan.
 - **Xác thực:** `X-API-Key` băm SHA-256 rồi tìm trong `API_KEY` (chỉ lưu mã băm); thiếu / sai 401, thiếu scope 403.
 - **Audit Log:** middleware đưa vào hàng đợi trong bộ nhớ, luồng nền cứ 2 giây ghi một lô (tối đa 500 dòng); ghi cả lần bị từ chối.
-- User Oracle riêng chỉ đọc C360 và `API_KEY`, chỉ ghi Audit Log; container 256 MB, chạy bằng user `nobody`.
+- User Oracle riêng chỉ đọc C360, `C360_DA_XOA` và `API_KEY`, chỉ ghi Audit Log; container 256 MB, chạy bằng user `nobody`.
 
 ## Bước 8. Điều phối — `airflow/dags/` (xong 24/12)
 Đề tuần 4: đưa các job lên Airflow DAG, cấu hình lịch chạy, tham số, retry.
 
-- **Triển khai:** container `airflow standalone` (LocalExecutor, metadata SQLite), giao diện `127.0.0.1:8080`. Image Airflow 3.4.1 + JRE 17 để chạy Spark. Mount chỉ đọc `dags/`, `generator/`, `jobs/`, `docker/connect/`, `ojdbc11.jar`: DAG gọi lại đúng code đã viết. Kết nối truyền bằng biến môi trường, không mount `docker/.env`.
+- **Triển khai:** container `airflow standalone` (LocalExecutor, metadata SQLite), giao diện `127.0.0.1:8080`. Image Airflow 3.4.1 + JRE 17 để chạy Spark. Mount chỉ đọc `dags/`, `generator/`, `jobs/`, `docker/connect/`, `ojdbc11.jar`: DAG gọi lại đúng code đã viết. Kết nối truyền bằng biến môi trường, không mount `docker/.env`. `PARALLELISM = 4` (30/12): mặc định LocalExecutor mở sẵn 32 tiến trình, chiếm khoảng 1,65 GB lúc rảnh, Spark 8 luồng chạy thêm vào thì vượt 3 GB và bị dừng; còn 4 tiến trình thì lúc rảnh 959 MB.
 - Cả 3 DAG: `catchup = False`, `max_active_runs = 1`, giờ Việt Nam; task dùng chung ở `_c360.py`.
 
 | DAG | Lịch | Tham số | Retry | Task |
 |---|---|---|---|---|
-| `c360_khoi_tao` | Chạy tay | `num_partitions` (8, 1–16) | 1 lần / 2 phút | `khong_chay_chong` → `tat_near_real_time` → `dung_connector` → `source_doc_lai` → `full_load` → `bat_sink` → `lam_moi_map` → `nap_c360` → `bat_near_real_time` |
-| `c360_danh_muc` | 00:30 hằng ngày | – | 1 lần / 2 phút | `da_khoi_tao` → `khong_chay_chong` → `luong_binh_thuong` → `tat_near_real_time` → `full_load_danh_muc` → `lam_moi_map` → `danh_muc_doi` → `nap_c360` → `bat_near_real_time` → `xep_lai_ngay_sinh` |
+| `c360_khoi_tao` | Chạy tay | `num_partitions` (8, 1–16), `threads` (2, 1–16) | 1 lần / 2 phút | `khong_chay_chong` → `tat_near_real_time` → `dung_connector` → `source_doc_lai` → `full_load` → `bat_sink` → `lam_moi_map` → `nap_c360` → `bat_near_real_time` |
+| `c360_danh_muc` | 00:30 hằng ngày | – | 1 lần / 2 phút | `da_khoi_tao` → `khong_chay_chong` → `luong_binh_thuong` → `tat_near_real_time` → `full_load_danh_muc` → `lam_moi_map` → `danh_muc_doi` → `nap_c360` → `bat_near_real_time` → `xep_lai_theo_ngay` |
 | `c360_doi_soat` | 01:00 hằng ngày, chạy tay trước / sau biến động | `so_mau` (1.000) | 2 lần / 5 phút | `da_khoi_tao` → `doi_soat` |
 
 - **`c360_khoi_tao`:** `source_doc_lai` dừng Source, đưa Sink tới cuối topic (sự kiện cũ không đè lên Mirror sau Full Load), xóa vị trí đọc của Source, bật lại và trả SCN S qua XCom; `full_load` chạy `jobs.full_load --min-scn S`; `bat_sink` kiểm trigger Queue đang bật rồi mới bật Sink.
