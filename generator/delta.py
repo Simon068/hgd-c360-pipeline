@@ -14,6 +14,7 @@ Thư mục data/ đã nằm trong .gitignore.
 import argparse
 import csv
 import random
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -29,10 +30,16 @@ OUT_DIR = Path(__file__).resolve().parents[1] / "data"
 # Cột đọc lên để chọn dòng đích (không đọc cả 111 cột)
 PICK_COLS = ["MA_CD", "MA_HO_GD", "TYPEID", "TRANG_THAI_DUYET", "MODIFY_DATE",
              "CREATED_DATE", "ID", "SO_CCCD", "SO_CMTND", "MA_XA", "MA_XA_LH", "MA_XA_KS",
-             "NGAY_SINH"]
+             "NGAY_SINH", "ROWID"]
 
-# Mã xã không map được (cùng tập giá trị với anomalies.dirty_address kind="invalid")
-BAD_XA = (None, "00000", "99999")
+# Mã xã không map được (cùng tập giá trị với anomalies.dirty_address kind="invalid"). Không có None:
+# xã để trống thì C360 không gắn cờ XA_KHONG_MAP, không có cờ để gỡ.
+BAD_XA = ("00000", "99999")
+
+# Chỉ đọc một phần công dân của nguồn để chọn người cho các kịch bản: mỗi kịch bản cần n người, kịch bản
+# hiếm nhất (đang chờ duyệt) gặp ở khoảng 0,4% công dân nên đọc n x 1000 người là dư. Nguồn nhỏ thì đọc hết.
+MAU_MOI_KICH_BAN = 1000
+MAU_TOI_THIEU = 100000
 
 # Thứ tự chạy. Tên kịch bản = cột "kich_ban" trong file kết quả.
 SCENARIOS = [
@@ -54,7 +61,7 @@ G_CODES = {"GT", "GM", "GG", "GK"}
 # ---------- Đọc trạng thái nguồn ----------
 def is_valid(r):
     """Bộ lọc nghiệp vụ của Đề Phần 2 mục 1 (dòng nào được lên C360)."""
-    return (r["TYPEID"] or "ZZ") not in G_CODES and (r["TRANG_THAI_DUYET"] or 0) not in (1, 3, 4)
+    return (r["TYPEID"] or "ZZ").strip().upper() not in G_CODES and (r["TRANG_THAI_DUYET"] or 0) not in (1, 3, 4)
 
 
 def is_bad_ngay_sinh(v, now):
@@ -69,12 +76,26 @@ def is_bad_ngay_sinh(v, now):
 
 
 def has_id12(r):
-    return any(v and len(v) == 12 and v.isdigit() for v in (r["SO_CCCD"], r["SO_CMTND"]))
+    """Có số định danh hợp lệ, cùng quy tắc với view chuẩn hóa sql/c360/05."""
+    so = [re.sub(r"[\W_]", "", v or "") for v in (r["SO_CCCD"], r["SO_CMTND"])]
+    return any(re.fullmatch(r"(?!000)[0-9]{3}[0-3][0-9]{8}", v) and len(set(v)) > 1 for v in so)
 
 
-def load_state(conn):
+def load_state(conn, rng, n):
+    """Đọc mẫu công dân (đủ mọi dòng của từng người), danh mục, tổng số dòng và số thứ tự mã kế tiếp."""
     with conn.cursor() as cur:
-        cur.execute(f"SELECT {', '.join(PICK_COLS)} FROM {TABLE}")
+        # số thứ tự lấy trên cả bảng, không lấy trên mẫu
+        cur.execute(f"""
+            SELECT COUNT(*),
+                   MAX(CASE WHEN MA_CD LIKE '01%'
+                            THEN TO_NUMBER(SUBSTR(MA_CD, 3) DEFAULT 0 ON CONVERSION ERROR) END) + 1,
+                   MAX(CASE WHEN MA_HO_GD LIKE 'HGD%'
+                            THEN TO_NUMBER(SUBSTR(MA_HO_GD, 4) DEFAULT 0 ON CONVERSION ERROR) END) + 1
+            FROM {TABLE}""")
+        tong, next_cd, next_ho = cur.fetchone()
+        so_phan = max(1, tong // max(n * MAU_MOI_KICH_BAN, MAU_TOI_THIEU))
+        cur.execute(f"SELECT {', '.join(PICK_COLS)} FROM {TABLE} "
+                    "WHERE ORA_HASH(MA_CD, :phan, :hat) = 0", phan=so_phan - 1, hat=rng.randrange(10**6))
         rows = [dict(zip(PICK_COLS, t)) for t in cur]
         cur.execute(f"SELECT {', '.join(catalogs.DBHC_COLUMNS)} FROM VSS.VSS_DM_DBHC")
         dbhc = cur.fetchall()
@@ -86,14 +107,7 @@ def load_state(conn):
         # không dùng giờ máy Python: lệch múi giờ sẽ làm dòng "mới hơn" thành cũ hơn.
         cur.execute("SELECT SYSDATE FROM dual")
         db_now = cur.fetchone()[0]
-    return rows, dbhc, quoc_tich, dan_toc, db_now
-
-
-def next_numbers(rows):
-    """Số thứ tự MA_CD / MA_HO_GD tiếp theo (mã '01xxxxxxxx', 'HGDxxxxxxxxx')."""
-    cd = max(int(r["MA_CD"][2:]) for r in rows if r["MA_CD"].startswith("01")) + 1
-    ho = max(int(r["MA_HO_GD"][3:]) for r in rows if r["MA_HO_GD"].startswith("HGD")) + 1
-    return cd, ho
+    return rows, dbhc, quoc_tich, dan_toc, db_now, tong, next_cd, next_ho
 
 
 # ---------- Lập kế hoạch (không dùng DB) ----------
@@ -118,7 +132,7 @@ def plan(rng, rows, lookups, n):
     actions = []
 
     def add(kb, loai, r, set_=None, mong_doi="", **extra):
-        actions.append(dict(kich_ban=kb, loai=loai, ma_cd=r["MA_CD"], ma_ho_gd=r["MA_HO_GD"],
+        actions.append(dict(kich_ban=kb, loai=loai, ma_cd=r["MA_CD"], ma_ho_gd=r["MA_HO_GD"], rowid=r["ROWID"],
                             set=set_ or {}, mong_doi=mong_doi, **extra))
 
     for r in take(single_valid, n):
@@ -200,17 +214,19 @@ def apply(conn, rng, actions, args, next_cd, next_ho):
     with conn.cursor() as cur:
         for chunk in _batches(actions, args.batch):
             for a in chunk:
-                key = {"cd": a["ma_cd"], "ho": a["ma_ho_gd"]}
+                # ROWID đọc ở load_state: nguồn không có index theo MA_CD, tìm theo mã thì mỗi thao tác quét cả bảng.
+                # Vẫn kèm mã để không sửa nhầm nếu dòng đã đổi.
+                key = {"rid": a["rowid"], "cd": a["ma_cd"], "ho": a["ma_ho_gd"]}
                 if a["loai"] == "update":
                     sets = ", ".join(f"{c} = :{c.lower()}" for c in a["set"])
                     cur.execute(f"UPDATE {TABLE} SET {sets}, MODIFY_DATE = SYSDATE "
-                                f"WHERE MA_CD = :cd AND MA_HO_GD = :ho",
+                                f"WHERE ROWID = :rid AND MA_CD = :cd AND MA_HO_GD = :ho",
                                 {**{c.lower(): v for c, v in a["set"].items()}, **key})
                 elif a["loai"] == "change_ma_cd":
                     a["ma_cd_moi"] = f"01{next_cd:08d}"
                     next_cd += 1
                     cur.execute(f"UPDATE {TABLE} SET MA_CD_OLD = MA_CD, MA_CD = :moi, "
-                                f"MODIFY_DATE = SYSDATE WHERE MA_CD = :cd AND MA_HO_GD = :ho",
+                                f"MODIFY_DATE = SYSDATE WHERE ROWID = :rid AND MA_CD = :cd AND MA_HO_GD = :ho",
                                 {"moi": a["ma_cd_moi"], **key})
                 elif a["loai"] == "insert_copy":
                     a["ma_ho_gd_moi"] = f"HGD{next_ho:09d}"
@@ -222,13 +238,14 @@ def apply(conn, rng, actions, args, next_cd, next_ho):
                         f"CREATED_DATE, MODIFY_DATE, {', '.join(a['set'])}) "
                         f"SELECT {', '.join(copy_cols)}, :moi, :new_id, SYSDATE, SYSDATE, "
                         f"{', '.join(':' + c.lower() for c in a['set'])} "
-                        f"FROM {TABLE} WHERE MA_CD = :cd AND MA_HO_GD = :ho",
+                        f"FROM {TABLE} WHERE ROWID = :rid AND MA_CD = :cd AND MA_HO_GD = :ho",
                         {"moi": a["ma_ho_gd_moi"], "new_id": citizens._uuid(rng),
                          **{c.lower(): v for c, v in a["set"].items()}, **key})
                 elif a["loai"] == "delete":
-                    cur.execute(f"DELETE FROM {TABLE} WHERE MA_CD = :cd AND MA_HO_GD = :ho", key)
+                    cur.execute(f"DELETE FROM {TABLE} WHERE ROWID = :rid AND MA_CD = :cd AND MA_HO_GD = :ho", key)
                 elif a["loai"] == "delete_all":
-                    cur.execute(f"DELETE FROM {TABLE} WHERE MA_CD = :cd", {"cd": a["ma_cd"]})
+                    # kịch bản này chỉ chọn người có đúng 1 dòng
+                    cur.execute(f"DELETE FROM {TABLE} WHERE ROWID = :rid AND MA_CD = :cd AND MA_HO_GD = :ho", key)
                 a["so_dong"] = cur.rowcount
             conn.commit()
             if args.sleep:
@@ -250,33 +267,39 @@ def insert_batch(conn, people, args):
 
 # ---------- Kiểm tra sau khi chạy ----------
 def check(conn, actions):
-    """Đọc lại nguồn, đếm số action có hiệu lực đúng theo từng kịch bản."""
-    ok = {}
+    """Đọc lại nguồn, đếm số action có hiệu lực đúng theo từng kịch bản.
+
+    Đọc 1 lần mọi dòng của các công dân liên quan rồi so ở Python: hỏi từng action thì mỗi câu quét cả bảng nguồn.
+    """
+    cot = sorted({"MA_CD", "MA_HO_GD", "MA_CD_OLD"} | {c for a in actions for c in a["set"]})
+    ma = sorted({m for a in actions for m in (a["ma_cd"], a.get("ma_cd_moi")) if m})
+    dong = {}
     with conn.cursor() as cur:
-        for a in actions:
-            if a["loai"] == "delete_all":
-                cur.execute(f"SELECT COUNT(*) FROM {TABLE} WHERE MA_CD = :1", [a["ma_cd"]])
-                good = cur.fetchone()[0] == 0
-            elif a["loai"] == "delete":
-                cur.execute(f"SELECT COUNT(*) FROM {TABLE} WHERE MA_CD = :1 AND MA_HO_GD = :2",
-                            [a["ma_cd"], a["ma_ho_gd"]])
-                good = cur.fetchone()[0] == 0
-            elif a["loai"] == "change_ma_cd":
-                cur.execute(f"SELECT COUNT(*) FROM {TABLE} WHERE MA_CD = :1 AND MA_CD_OLD = :2",
-                            [a["ma_cd_moi"], a["ma_cd"]])
-                good = cur.fetchone()[0] == 1
-            elif a["loai"] == "insert_copy":
-                cur.execute(f"SELECT COUNT(*) FROM {TABLE} WHERE MA_CD = :1 AND MA_HO_GD = :2",
-                            [a["ma_cd"], a["ma_ho_gd_moi"]])
-                good = cur.fetchone()[0] == 1
-            else:
-                conds = " AND ".join(f"{c} = :{i + 3}" for i, c in enumerate(a["set"]))
-                cur.execute(f"SELECT COUNT(*) FROM {TABLE} WHERE MA_CD = :1 AND MA_HO_GD = :2 "
-                            f"AND {conds}", [a["ma_cd"], a["ma_ho_gd"], *a["set"].values()])
-                good = cur.fetchone()[0] == 1
-            k = ok.setdefault(a["kich_ban"], [0, 0])
-            k[0] += good
-            k[1] += 1
+        kieu = conn.gettype("SYS.ODCIVARCHAR2LIST")
+        for lo in _batches(ma, 30000):                # ODCIVARCHAR2LIST chứa tối đa 32767 phần tử
+            cur.execute(f"SELECT {', '.join(cot)} FROM {TABLE} "
+                        "WHERE MA_CD IN (SELECT COLUMN_VALUE FROM TABLE(:ds))", ds=kieu.newobject(lo))
+            for t in cur:
+                r = dict(zip(cot, t))
+                dong.setdefault(r["MA_CD"], []).append(r)
+
+    ok = {}
+    for a in actions:
+        cua = dong.get(a["ma_cd"], [])
+        if a["loai"] == "delete_all":
+            good = not cua
+        elif a["loai"] == "delete":
+            good = all(r["MA_HO_GD"] != a["ma_ho_gd"] for r in cua)
+        elif a["loai"] == "change_ma_cd":
+            good = sum(r["MA_CD_OLD"] == a["ma_cd"] for r in dong.get(a["ma_cd_moi"], [])) == 1
+        elif a["loai"] == "insert_copy":
+            good = sum(r["MA_HO_GD"] == a["ma_ho_gd_moi"] for r in cua) == 1
+        else:
+            good = sum(r["MA_HO_GD"] == a["ma_ho_gd"] and all(r[c] == v for c, v in a["set"].items())
+                       for r in cua) == 1
+        k = ok.setdefault(a["kich_ban"], [0, 0])
+        k[0] += good
+        k[1] += 1
     return ok
 
 
@@ -320,10 +343,9 @@ def main():
 
     t0 = time.time()
     with db.connect("src") as conn:
-        rows, dbhc, quoc_tich, dan_toc, db_now = load_state(conn)
+        rows, dbhc, quoc_tich, dan_toc, db_now, tong, next_cd, next_ho = load_state(conn, rng, args.n)
         lookups = catalogs.address_lookups(dbhc, db_now)
         lookups.update(catalogs.dan_toc_lookup(dan_toc))
-        next_cd, next_ho = next_numbers(rows)
         actions = [a for a in plan(rng, rows, lookups, args.n) if a["kich_ban"] in only]
         people = []
         if "insert_new_batch" in only and args.new_persons > 0:
@@ -331,7 +353,7 @@ def main():
                                db_now)
             next_cd += len(people)
             next_ho = max(int(p["MA_HO_GD"][3:]) for p in people) + 1
-        print(f"Doc nguon: {len(rows)} dong | seed={seed} | lap ke hoach: {time.time() - t0:.1f}s")
+        print(f"Doc nguon: {len(rows)} / {tong} dong | seed={seed} | lap ke hoach: {time.time() - t0:.1f}s")
 
         if args.dry_run:
             print("--dry-run: khong ghi DB")
