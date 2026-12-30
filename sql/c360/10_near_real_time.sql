@@ -5,7 +5,8 @@
 -- Tạm dừng job: EXEC DBMS_SCHEDULER.DISABLE('DHUB.JOB_C360_NEAR_REAL_TIME')
 --
 -- Mỗi lô (tối đa p_co_lo dòng Queue) là 1 transaction:
---   khóa Sync Control -> lấy + xóa dòng Queue -> MERGE người còn hợp lệ -> DELETE người không còn -> COMMIT
+--   khóa Sync Control -> lấy + xóa dòng Queue -> MERGE người còn hợp lệ -> DELETE người không còn (ghi vào
+--   C360_DA_XOA cho API 4) -> trừ ô cũ, cộng ô mới của bảng tổng hợp -> COMMIT
 -- Lỗi thì ROLLBACK: dòng Queue hiện lại, phút sau xử lý lại, không mất thay đổi.
 --
 -- Lỗi 3 lần liên tiếp thì không phải lỗi tạm thời: 1 hồ sơ hỏng ở đầu Queue sẽ chặn mọi người phía sau.
@@ -64,13 +65,20 @@ BEGIN
             SELECT DISTINCT COLUMN_VALUE FROM TABLE(v_ma_cd);
             v_so_khoa := SQL%ROWCOUNT;
 
-            -- CROSS APPLY: hỏi view theo từng MA_CD nên đi index của Mirror,
-            -- viết "WHERE MA_CD IN (SELECT ...)" thì Oracle quét cả bảng Mirror.
+            -- ô tổng hợp của từng người trước khi đổi
+            INSERT INTO DHUB.C360_TH_BATCH
+            SELECT k.MA_TINH, k.MA_XA, k.NHOM_TUOI, k.GIOI_TINH, k.TINH_TRANG_SONG, k.LOAI_GIAY_TO, k.DQ_FLAGS, -1
+            FROM   DHUB.C360_QUEUE_BATCH b
+            JOIN   DHUB.V_C360_TH_KHOA k ON k.MA_CD = b.MA_CD;
+
+            -- Hint ép hỏi view theo từng MA_CD của lô (đi index của Mirror). Không có hint thì Oracle quét cả
+            -- Mirror: bộ lọc của view 04 dùng NVL / UPPER / TRIM nên nó đoán chỉ còn vài dòng, tưởng quét là rẻ.
+            -- CROSS APPLY hay "WHERE MA_CD IN (SELECT ...)" đều không tránh được.
             MERGE INTO DHUB.C360_THONG_TIN_CA_NHAN c
             USING (
-                SELECT v.*
+                SELECT /*+ LEADING(b) USE_NL(v) NO_MERGE(v) PUSH_PRED(v) */ v.*
                 FROM   DHUB.C360_QUEUE_BATCH b
-                CROSS  APPLY (SELECT * FROM DHUB.V_C360_CHUAN_HOA x WHERE x.MA_CD = b.MA_CD) v
+                JOIN   DHUB.V_C360_CHUAN_HOA v ON v.MA_CD = b.MA_CD
             ) s
             ON (c.MA_CD = s.MA_CD)
             WHEN MATCHED THEN UPDATE SET
@@ -109,14 +117,51 @@ BEGIN
 
             -- MA_CD trong lô không còn dòng hợp lệ nào (bị xóa, đổi mã, bị loại) -> xóa khỏi C360.
             -- Hỏi lại view 04, không chép lại điều kiện lọc.
-            DELETE FROM DHUB.C360_THONG_TIN_CA_NHAN c
-            WHERE  c.MA_CD IN (
-                SELECT b.MA_CD FROM DHUB.C360_QUEUE_BATCH b
-                MINUS
-                SELECT v.MA_CD
-                FROM   DHUB.C360_QUEUE_BATCH b
-                CROSS  APPLY (SELECT x.MA_CD FROM DHUB.V_C360_NHANKHAU_HOP_LE x WHERE x.MA_CD = b.MA_CD) v);
+            -- Bỏ người đang có trên C360 khỏi C360_DA_XOA trước (người vừa quay lại), rồi mới ghi người sắp xóa.
+            -- Người đã xóa từ trước mà Mirror đổi tiếp (vẫn không hợp lệ) thì giữ nguyên dòng cũ.
+            -- Đi từ lô rồi hỏi C360 và view theo từng MA_CD. Viết "C360 WHERE MA_CD IN (...)" thì mỗi lô quét
+            -- cả bảng C360: 7,7 triệu người mất hơn 60 giây một lô.
+            DELETE FROM DHUB.C360_DA_XOA
+            WHERE  MA_CD IN (SELECT b.MA_CD FROM DHUB.C360_QUEUE_BATCH b
+                             JOIN DHUB.C360_THONG_TIN_CA_NHAN c ON c.MA_CD = b.MA_CD);
+            INSERT INTO DHUB.C360_DA_XOA (MA_CD, ID, SYNC_DATE)
+            SELECT /*+ LEADING(b) USE_NL(c) */ c.MA_CD, c.ID, SYSDATE
+            FROM   DHUB.C360_QUEUE_BATCH b
+            JOIN   DHUB.C360_THONG_TIN_CA_NHAN c ON c.MA_CD = b.MA_CD
+            WHERE  NOT EXISTS (SELECT /*+ NO_UNNEST */ 1 FROM DHUB.V_C360_NHANKHAU_HOP_LE v
+                               WHERE v.MA_CD = b.MA_CD);
+            DELETE FROM DHUB.C360_THONG_TIN_CA_NHAN
+            WHERE  MA_CD IN (SELECT b.MA_CD FROM DHUB.C360_QUEUE_BATCH b
+                             JOIN DHUB.C360_DA_XOA d ON d.MA_CD = b.MA_CD);
             v_so_delete := SQL%ROWCOUNT;
+
+            -- cộng ô mới, rồi áp phần chênh vào 2 bảng tổng hợp; ô về 0 thì bỏ
+            INSERT INTO DHUB.C360_TH_BATCH
+            SELECT k.MA_TINH, k.MA_XA, k.NHOM_TUOI, k.GIOI_TINH, k.TINH_TRANG_SONG, k.LOAI_GIAY_TO, k.DQ_FLAGS, 1
+            FROM   DHUB.C360_QUEUE_BATCH b
+            JOIN   DHUB.V_C360_TH_KHOA k ON k.MA_CD = b.MA_CD;
+
+            MERGE INTO DHUB.C360_TH_DAN_CU t
+            USING (SELECT MA_TINH, MA_XA, NHOM_TUOI, GIOI_TINH, TINH_TRANG_SONG, LOAI_GIAY_TO, SUM(SL) AS SL
+                   FROM   DHUB.C360_TH_BATCH
+                   GROUP  BY MA_TINH, MA_XA, NHOM_TUOI, GIOI_TINH, TINH_TRANG_SONG, LOAI_GIAY_TO
+                   HAVING SUM(SL) <> 0) s
+            ON (t.MA_TINH = s.MA_TINH AND t.MA_XA = s.MA_XA AND t.NHOM_TUOI = s.NHOM_TUOI
+                AND t.GIOI_TINH = s.GIOI_TINH AND t.TINH_TRANG_SONG = s.TINH_TRANG_SONG
+                AND t.LOAI_GIAY_TO = s.LOAI_GIAY_TO)
+            WHEN MATCHED THEN UPDATE SET t.SO_NGUOI = t.SO_NGUOI + s.SL DELETE WHERE t.SO_NGUOI = 0
+            WHEN NOT MATCHED THEN INSERT
+                (MA_TINH, MA_XA, NHOM_TUOI, GIOI_TINH, TINH_TRANG_SONG, LOAI_GIAY_TO, SO_NGUOI)
+            VALUES (s.MA_TINH, s.MA_XA, s.NHOM_TUOI, s.GIOI_TINH, s.TINH_TRANG_SONG, s.LOAI_GIAY_TO, s.SL);
+
+            MERGE INTO DHUB.C360_TH_DQ t
+            USING (SELECT MA_TINH, DQ_FLAGS, SUM(SL) AS SL
+                   FROM   DHUB.C360_TH_BATCH
+                   GROUP  BY MA_TINH, DQ_FLAGS
+                   HAVING SUM(SL) <> 0) s
+            ON (t.MA_TINH = s.MA_TINH AND t.DQ_FLAGS = s.DQ_FLAGS)
+            WHEN MATCHED THEN UPDATE SET t.SO_NGUOI = t.SO_NGUOI + s.SL DELETE WHERE t.SO_NGUOI = 0
+            WHEN NOT MATCHED THEN INSERT (MA_TINH, DQ_FLAGS, SO_NGUOI) VALUES (s.MA_TINH, s.DQ_FLAGS, s.SL);
 
             INSERT INTO DHUB.C360_SYNC_LOG (LOAI, BAT_DAU, KET_THUC, TRANG_THAI, SO_KHOA, SO_MERGE, SO_DELETE)
             VALUES ('NEAR_REAL_TIME', v_bat_dau, SYSTIMESTAMP, 'OK', v_so_khoa, v_so_merge, v_so_delete);
@@ -188,23 +233,52 @@ END C360_XEP_LAI_LOI;
 SHOW ERRORS PROCEDURE DHUB.C360_XEP_LAI_LOI
 
 
--- View 05 so ngày sinh với SYSDATE: ngày sinh ở tương lai -> NULL + cờ NGAY_SINH_LOI; qua ngày đó thì
--- hợp lệ, nhưng dòng đã nạp vào C360 không tự tính lại. DAG c360_danh_muc gọi mỗi ngày sau 0h: đưa
--- các MA_CD mà C360 đang để NULL còn view 05 đã ra ngày sinh vào Queue để Near Real-time tính lại.
-CREATE OR REPLACE PROCEDURE DHUB.C360_XEP_LAI_NGAY_SINH (p_so_dong OUT NUMBER) AS
+-- Ba quy tắc phụ thuộc hôm nay là ngày nào, dòng đã nạp vào C360 không tự tính lại khi sang ngày mới.
+-- DAG c360_danh_muc gọi mỗi ngày sau 0h, xét từ NGAY_TINH (lần tính trước) đến hôm nay nên lỡ vài ngày vẫn đủ:
+--   ngày sinh ở tương lai (view 05)   : đến ngày thì hợp lệ -> đưa vào Queue
+--   MODIFY_DATE ở tương lai (view 04) : đến ngày thì được xét lại dòng mới nhất -> đưa vào Queue.
+--                                       Kèm cả dòng vừa sửa trong ngày: tính lại ra kết quả cũ, không sai
+--   nhóm tuổi của bảng tổng hợp       : sang năm mới thì tính lại cả bảng
+CREATE OR REPLACE PROCEDURE DHUB.C360_XEP_LAI_THEO_NGAY (p_so_dong OUT NUMBER) AS
+    v_tam_dung   NUMBER;
+    v_ngay_tinh  DATE;
+    v_hom_nay    DATE := TRUNC(SYSDATE);
 BEGIN
+    SELECT TAM_DUNG, NGAY_TINH INTO v_tam_dung, v_ngay_tinh
+    FROM   DHUB.C360_SYNC_CONTROL WHERE ID = 1 FOR UPDATE;
+    -- Full Load đang chạy / phải chạy lại: nó tính lại hết và tự ghi NGAY_TINH
+    IF v_tam_dung = 1 THEN
+        ROLLBACK;
+        p_so_dong := 0;
+        RETURN;
+    END IF;
+
     INSERT INTO DHUB.C360_QUEUE (MA_CD)
-    SELECT c.MA_CD
+    SELECT /*+ LEADING(c) USE_NL(v) NO_MERGE(v) PUSH_PRED(v) */ c.MA_CD
     FROM   DHUB.C360_THONG_TIN_CA_NHAN c
-    CROSS  APPLY (SELECT x.NGAY_SINH FROM DHUB.V_C360_CHUAN_HOA x WHERE x.MA_CD = c.MA_CD) v
+    JOIN   DHUB.V_C360_CHUAN_HOA v ON v.MA_CD = c.MA_CD
     WHERE  c.NGAY_SINH IS NULL
+    -- chỉ năm từ lần tính trước đến nay mới có thể vừa hợp lệ; không lọc thì hỏi view cho mọi ngày sinh lỗi
+    AND    SUBSTR(TO_CHAR(c.NGAY_SINH_GOC), 1, 4) BETWEEN TO_CHAR(v_ngay_tinh, 'YYYY') AND TO_CHAR(v_hom_nay, 'YYYY')
     AND    v.NGAY_SINH IS NOT NULL;
     p_so_dong := SQL%ROWCOUNT;
+
+    INSERT INTO DHUB.C360_QUEUE (MA_CD)
+    SELECT DISTINCT MA_CD
+    FROM   DHUB.MIR_VSS_HO_GD_NHANKHAU
+    WHERE  MODIFY_DATE >= v_ngay_tinh + 1
+    AND    MODIFY_DATE <  v_hom_nay + 1;
+    p_so_dong := p_so_dong + SQL%ROWCOUNT;
+
+    UPDATE DHUB.C360_SYNC_CONTROL SET NGAY_TINH = v_hom_nay WHERE ID = 1;
+    IF TO_CHAR(v_ngay_tinh, 'YYYY') <> TO_CHAR(v_hom_nay, 'YYYY') THEN
+        DHUB.C360_TONG_HOP_LAI;
+    END IF;
     COMMIT;
-END C360_XEP_LAI_NGAY_SINH;
+END C360_XEP_LAI_THEO_NGAY;
 /
 
-SHOW ERRORS PROCEDURE DHUB.C360_XEP_LAI_NGAY_SINH
+SHOW ERRORS PROCEDURE DHUB.C360_XEP_LAI_THEO_NGAY
 
 
 -- Job chạy mỗi phút; lần trước chưa xong thì Oracle không mở thêm lần nữa.

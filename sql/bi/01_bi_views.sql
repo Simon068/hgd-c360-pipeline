@@ -2,9 +2,11 @@
 -- Chạy bằng user DHUB, sau 00_bi_user.sql (tham số 1 = BI_USER trong docker/.env):
 --   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/bi/01_bi_views.sql <BI_USER>
 --
--- Dùng VIEW, không dùng bảng tổng hợp: view tính lại mỗi lần BI truy vấn nên luôn khớp C360,
--- không có job làm mới cộng thêm vào yêu cầu "1-2 phút" (Đề mục 5).
--- View đọc C360, Sync Log và view danh mục địa bàn (01_dm_views.sql, đọc bảng danh mục trên Mirror).
+-- View đọc 2 bảng tổng hợp C360_TH_DAN_CU, C360_TH_DQ (07), không đếm lại C360: ở vài triệu người mỗi lần mở
+-- dashboard phải quét C360 hàng chục lần. Full Load tính lại cả bảng, Near Real-time cộng / trừ trong cùng
+-- transaction với C360 (09, 10) nên số liệu luôn khớp C360, không cần job làm mới riêng (Đề mục 5: 1-2 phút).
+-- Đối soát kiểm lại 2 bảng này (chỉ tiêu BANG_TONG_HOP). Ý nghĩa từng cột: view V_C360_TH_KHOA (09).
+-- '-' trong bảng tổng hợp = C360 để NULL.
 --
 -- Người không map được tỉnh / xã (MA_TINH / MA_XA NULL) xếp vào '(khong xac dinh)', không bỏ đi:
 -- tổng trên dashboard luôn bằng số dòng C360.
@@ -16,53 +18,29 @@ SET VERIFY OFF
 
 -- Nhóm 1a. Số người theo tỉnh, xã, nhóm tuổi, giới tính, tình trạng sống
 -- Mã tỉnh C360 là 3 số ('001'), danh mục thật là 2 số ('01') -> nối bằng SUBSTR(...,2,2).
--- Tuổi = năm hiện tại - 4 ký tự đầu NGAY_SINH (cột có thể chỉ có YYYY hoặc YYYYMM).
--- Quy ước dữ liệu giả lập (generator/citizens.py): GIOI_TINH '1' nam, '0' nữ; IS_ALIVE '1' còn sống.
 CREATE OR REPLACE VIEW DHUB.V_BI_NHAN_KHAU AS
-SELECT NVL(c.MA_TINH, '(khong xac dinh)') AS MA_TINH,
-       NVL(t.TEN, '(khong xac dinh)')     AS TEN_TINH,
-       NVL(c.MA_XA, '(khong xac dinh)')   AS MA_XA,
-       NVL(x.TEN, '(khong xac dinh)')     AS TEN_XA,
-       c.NHOM_TUOI, c.GIOI_TINH, c.TINH_TRANG_SONG,
-       COUNT(*) AS SO_NGUOI
-FROM  (SELECT MA_TINH, MA_XA,
-              CASE WHEN NGAY_SINH IS NULL THEN 'Khong ro'
-                   WHEN EXTRACT(YEAR FROM SYSDATE) - TO_NUMBER(SUBSTR(NGAY_SINH, 1, 4)) >= 80 THEN '80+'
-                   ELSE TO_CHAR(10 * FLOOR(GREATEST(EXTRACT(YEAR FROM SYSDATE)
-                                                    - TO_NUMBER(SUBSTR(NGAY_SINH, 1, 4)), 0) / 10))
-                        || '-' ||
-                        TO_CHAR(10 * FLOOR(GREATEST(EXTRACT(YEAR FROM SYSDATE)
-                                                    - TO_NUMBER(SUBSTR(NGAY_SINH, 1, 4)), 0) / 10) + 9)
-              END AS NHOM_TUOI,
-              CASE GIOI_TINH WHEN '1' THEN 'Nam' WHEN '0' THEN 'Nu' ELSE 'Khong ro' END AS GIOI_TINH,
-              CASE IS_ALIVE WHEN '1' THEN 'Con song' WHEN '0' THEN 'Da mat' ELSE 'Khong ro' END
-                  AS TINH_TRANG_SONG
-       FROM   DHUB.C360_THONG_TIN_CA_NHAN) c
+SELECT DECODE(c.MA_TINH, '-', '(khong xac dinh)', c.MA_TINH) AS MA_TINH,
+       NVL(t.TEN, '(khong xac dinh)')                        AS TEN_TINH,
+       DECODE(c.MA_XA, '-', '(khong xac dinh)', c.MA_XA)     AS MA_XA,
+       NVL(x.TEN, '(khong xac dinh)')                        AS TEN_XA,
+       c.NHOM_TUOI, c.GIOI_TINH, c.TINH_TRANG_SONG, c.SO_NGUOI
+FROM  (SELECT MA_TINH, MA_XA, NHOM_TUOI, GIOI_TINH, TINH_TRANG_SONG, SUM(SO_NGUOI) AS SO_NGUOI
+       FROM   DHUB.C360_TH_DAN_CU
+       GROUP  BY MA_TINH, MA_XA, NHOM_TUOI, GIOI_TINH, TINH_TRANG_SONG) c
 LEFT JOIN DHUB.V_C360_DM_TINH_HL t ON t.MA_DBHC = SUBSTR(c.MA_TINH, 2, 2)
-LEFT JOIN DHUB.V_C360_DM_XA_HL   x ON x.MA_DBHC = c.MA_XA
-GROUP BY c.MA_TINH, t.TEN, c.MA_XA, x.TEN, c.NHOM_TUOI, c.GIOI_TINH, c.TINH_TRANG_SONG;
+LEFT JOIN DHUB.V_C360_DM_XA_HL   x ON x.MA_DBHC = c.MA_XA;
 
 -- Nhóm 1b. Tỷ lệ có số định danh 12 số / chỉ CMND 9 số / trống, theo tỉnh
--- CO_DINH_DANH : SO_DINH_DANH đã chuẩn hóa 12 số ở view 05.
--- CHI_CMND_9_SO: chưa có định danh, SO_CMTND_GOC là 9 chữ số.
--- TRONG        : còn lại. "Chưa có" của Đề = CHI_CMND_9_SO + TRONG.
+-- CO_DINH_DANH, CHI_CMND_9_SO, TRONG. "Chưa có" của Đề = CHI_CMND_9_SO + TRONG.
 CREATE OR REPLACE VIEW DHUB.V_BI_DINH_DANH AS
-SELECT MA_TINH, TEN_TINH, LOAI_GIAY_TO, SO_NGUOI,
-       CAST(ROUND(100 * SO_NGUOI / SUM(SO_NGUOI) OVER (PARTITION BY MA_TINH), 2) AS BINARY_DOUBLE) AS TY_LE
-FROM  (SELECT NVL(c.MA_TINH, '(khong xac dinh)') AS MA_TINH,
-              NVL(t.TEN, '(khong xac dinh)')     AS TEN_TINH,
-              CASE WHEN c.SO_DINH_DANH IS NOT NULL THEN 'CO_DINH_DANH'
-                   WHEN REGEXP_LIKE(NVL(TRIM(c.SO_CMTND_GOC), '-'), '^[0-9]{9}$') THEN 'CHI_CMND_9_SO'
-                   ELSE 'TRONG'
-              END AS LOAI_GIAY_TO,
-              COUNT(*) AS SO_NGUOI
-       FROM   DHUB.C360_THONG_TIN_CA_NHAN c
-       LEFT JOIN DHUB.V_C360_DM_TINH_HL t ON t.MA_DBHC = SUBSTR(c.MA_TINH, 2, 2)
-       GROUP BY c.MA_TINH, t.TEN,
-                CASE WHEN c.SO_DINH_DANH IS NOT NULL THEN 'CO_DINH_DANH'
-                     WHEN REGEXP_LIKE(NVL(TRIM(c.SO_CMTND_GOC), '-'), '^[0-9]{9}$') THEN 'CHI_CMND_9_SO'
-                     ELSE 'TRONG'
-                END);
+SELECT DECODE(c.MA_TINH, '-', '(khong xac dinh)', c.MA_TINH) AS MA_TINH,
+       NVL(t.TEN, '(khong xac dinh)')                        AS TEN_TINH,
+       c.LOAI_GIAY_TO, c.SO_NGUOI,
+       CAST(ROUND(100 * c.SO_NGUOI / SUM(c.SO_NGUOI) OVER (PARTITION BY c.MA_TINH), 2) AS BINARY_DOUBLE) AS TY_LE
+FROM  (SELECT MA_TINH, LOAI_GIAY_TO, SUM(SO_NGUOI) AS SO_NGUOI
+       FROM   DHUB.C360_TH_DAN_CU
+       GROUP  BY MA_TINH, LOAI_GIAY_TO) c
+LEFT JOIN DHUB.V_C360_DM_TINH_HL t ON t.MA_DBHC = SUBSTR(c.MA_TINH, 2, 2);
 
 -- Nhóm 2a. Số dòng và tỷ lệ % theo từng cờ lỗi
 -- So khớp cả mã cờ (';X;') để 'XA_KHONG_MAP' không khớp nhầm vào chuỗi khác.
@@ -72,30 +50,32 @@ CREATE OR REPLACE VIEW DHUB.V_BI_DQ_CO AS
 WITH f AS (SELECT COLUMN_VALUE AS CO_LOI, ROWNUM AS THU_TU
            FROM   TABLE(SYS.ODCIVARCHAR2LIST(
                       'TINH_KHONG_MAP', 'XA_KHONG_MAP', 'XA_MO_HO', 'TINH_LECH_XA', 'NGAY_SINH_LOI',
-                      'SDT_LOI', 'KHONG_SO_DINH_DANH', 'QUOC_TICH_KHONG_MAP', 'DAN_TOC_KHONG_MAP')))
-SELECT f.CO_LOI, f.THU_TU,
-       COUNT(CASE WHEN INSTR(';' || c.DQ_FLAGS || ';', ';' || f.CO_LOI || ';') > 0 THEN 1 END) AS SO_DONG,
-       COUNT(*) AS TONG_DONG,
-       CAST(ROUND(100 * COUNT(CASE WHEN INSTR(';' || c.DQ_FLAGS || ';', ';' || f.CO_LOI || ';') > 0 THEN 1 END)
-                  / COUNT(*), 2) AS BINARY_DOUBLE) AS TY_LE
-FROM   f CROSS JOIN DHUB.C360_THONG_TIN_CA_NHAN c
-GROUP  BY f.CO_LOI, f.THU_TU
-UNION ALL
-SELECT 'SACH_HOAN_TOAN', 0,
-       COUNT(CASE WHEN DQ_FLAGS IS NULL THEN 1 END), COUNT(*),
-       CAST(ROUND(100 * COUNT(CASE WHEN DQ_FLAGS IS NULL THEN 1 END) / NULLIF(COUNT(*), 0), 2) AS BINARY_DOUBLE)
-FROM   DHUB.C360_THONG_TIN_CA_NHAN;
+                      'SDT_LOI', 'KHONG_SO_DINH_DANH', 'QUOC_TICH_KHONG_MAP', 'DAN_TOC_KHONG_MAP'))),
+     k AS (SELECT f.CO_LOI, f.THU_TU,
+                  NVL(SUM(CASE WHEN INSTR(';' || c.DQ_FLAGS || ';', ';' || f.CO_LOI || ';') > 0
+                               THEN c.SO_NGUOI END), 0) AS SO_DONG,
+                  SUM(c.SO_NGUOI) AS TONG_DONG
+           FROM   f CROSS JOIN DHUB.C360_TH_DQ c
+           GROUP  BY f.CO_LOI, f.THU_TU
+           UNION ALL
+           SELECT 'SACH_HOAN_TOAN', 0,
+                  NVL(SUM(CASE WHEN DQ_FLAGS = '-' THEN SO_NGUOI END), 0), NVL(SUM(SO_NGUOI), 0)
+           FROM   DHUB.C360_TH_DQ)
+SELECT CO_LOI, THU_TU, SO_DONG, TONG_DONG,
+       CAST(ROUND(100 * SO_DONG / NULLIF(TONG_DONG, 0), 2) AS BINARY_DOUBLE) AS TY_LE
+FROM   k;
 
 -- Nhóm 2b. Tỷ lệ dòng có lỗi (ít nhất 1 cờ) theo tỉnh
 CREATE OR REPLACE VIEW DHUB.V_BI_DQ_TINH AS
-SELECT NVL(c.MA_TINH, '(khong xac dinh)') AS MA_TINH,
-       NVL(t.TEN, '(khong xac dinh)')     AS TEN_TINH,
-       COUNT(*)          AS TONG_DONG,
-       COUNT(c.DQ_FLAGS) AS SO_DONG_LOI,
-       CAST(ROUND(100 * COUNT(c.DQ_FLAGS) / COUNT(*), 2) AS BINARY_DOUBLE) AS TY_LE_LOI
-FROM   DHUB.C360_THONG_TIN_CA_NHAN c
-LEFT JOIN DHUB.V_C360_DM_TINH_HL t ON t.MA_DBHC = SUBSTR(c.MA_TINH, 2, 2)
-GROUP  BY c.MA_TINH, t.TEN;
+SELECT DECODE(c.MA_TINH, '-', '(khong xac dinh)', c.MA_TINH) AS MA_TINH,
+       NVL(t.TEN, '(khong xac dinh)')                        AS TEN_TINH,
+       c.TONG_DONG, c.SO_DONG_LOI,
+       CAST(ROUND(100 * c.SO_DONG_LOI / c.TONG_DONG, 2) AS BINARY_DOUBLE) AS TY_LE_LOI
+FROM  (SELECT MA_TINH, SUM(SO_NGUOI) AS TONG_DONG,
+              NVL(SUM(CASE WHEN DQ_FLAGS <> '-' THEN SO_NGUOI END), 0) AS SO_DONG_LOI
+       FROM   DHUB.C360_TH_DQ
+       GROUP  BY MA_TINH) c
+LEFT JOIN DHUB.V_C360_DM_TINH_HL t ON t.MA_DBHC = SUBSTR(c.MA_TINH, 2, 2);
 
 -- Nhóm 3. Lịch sử các lô đồng bộ (mỗi dòng = 1 lô trong Sync Log)
 -- PHUT: cắt BAT_DAU về phút -> "số khóa biến động mỗi phút" = SUM(SO_KHOA) theo PHUT

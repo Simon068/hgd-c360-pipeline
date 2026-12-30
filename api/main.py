@@ -5,6 +5,7 @@ Chạy container:                    docker compose -f docker/docker-compose.yml
 Tài liệu tương tác:                http://localhost:8000/docs
 """
 import base64
+import json
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -98,16 +99,16 @@ def tim_kiem(request: Request,
 
 # ---------- API 4 ----------
 def tao_con_tro(row):
-    """Con trỏ = (SYNC_DATE, ID) của dòng cuối trang, mã hóa base64 cho gọn trên URL."""
-    tho = f"{row['SYNC_DATE']:%Y%m%d%H%M%S}|{row['ID']}"
+    """Con trỏ = (SYNC_DATE, ID, mã) của dòng cuối trang, mã hóa base64 cho gọn trên URL."""
+    tho = json.dumps([f"{row['SYNC_DATE']:%Y%m%d%H%M%S}", row["ID"] or "-", row["MA_SO_BHXH"]])
     return base64.urlsafe_b64encode(tho.encode()).decode()
 
 
 def giai_con_tro(con_tro):
     try:
-        sd, id_ = base64.urlsafe_b64decode(con_tro.encode()).decode().split("|", 1)
-        return datetime.strptime(sd, "%Y%m%d%H%M%S"), id_
-    except ValueError:
+        sd, id_, ma = json.loads(base64.urlsafe_b64decode(con_tro.encode()))
+        return {"sd": datetime.strptime(sd, "%Y%m%d%H%M%S"), "id": str(id_), "ma": str(ma)}
+    except (ValueError, TypeError):
         raise HTTPException(422, "cursor khong hop le")
 
 
@@ -116,7 +117,7 @@ def thay_doi(request: Request, cursor: str | None = None,
              so_dong: int = Query(500, ge=1, le=config.TRANG_TOI_DA)):
     params = {"do_tre": config.DO_TRE_GIAY, "so_dong": so_dong + 1}
     if cursor:
-        params["sd"], params["id"] = giai_con_tro(cursor)
+        params |= giai_con_tro(cursor)
     rows = db.doc(queries.sql_thay_doi(bool(cursor)), params)
     con_nua = len(rows) > so_dong
     rows = rows[:so_dong]

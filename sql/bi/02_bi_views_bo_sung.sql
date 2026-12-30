@@ -3,39 +3,22 @@
 -- Chạy bằng user DHUB, sau 01_bi_views.sql (tham số 1 = BI_USER trong docker/.env):
 --   docker exec -i -e NLS_LANG=.AL32UTF8 oracle sqlplus dhub/<DST_PASSWORD>@//localhost:1521/FREEPDB1 @/opt/sql/bi/02_bi_views_bo_sung.sql <BI_USER>
 --
--- Cùng quy ước với 01_bi_views.sql: là VIEW (luôn khớp C360), người không map được tỉnh / xã xếp vào
+-- Cùng quy ước với 01_bi_views.sql: số người đọc từ bảng tổng hợp của C360 (luôn khớp C360), người không map được tỉnh / xã xếp vào
 -- '(khong xac dinh)', cột tỷ lệ ép BINARY_DOUBLE.
 SET VERIFY OFF
 
 -- Dân cư theo xã: gộp các chiều của V_BI_NHAN_KHAU (nhóm tuổi, giới tính, tình trạng sống) và
 -- V_BI_DINH_DANH (loại giấy tờ) vào 1 view, để mọi biểu đồ tab 1 dùng chung 1 dataset và
--- cùng chịu 3 bộ lọc tỉnh, loại giấy tờ, tình trạng sống. Quy tắc từng cột giống hệt 01_bi_views.sql.
+-- cùng chịu 3 bộ lọc tỉnh, loại giấy tờ, tình trạng sống.
 CREATE OR REPLACE VIEW DHUB.V_BI_DAN_CU AS
-SELECT MA_TINH, TEN_TINH, MA_XA, TEN_XA, NHOM_TUOI, GIOI_TINH, TINH_TRANG_SONG, LOAI_GIAY_TO,
-       COUNT(*) AS SO_NGUOI
-FROM  (SELECT NVL(c.MA_TINH, '(khong xac dinh)') AS MA_TINH,
-              NVL(t.TEN, '(khong xac dinh)')     AS TEN_TINH,
-              NVL(c.MA_XA, '(khong xac dinh)')   AS MA_XA,
-              NVL(x.TEN, '(khong xac dinh)')     AS TEN_XA,
-              CASE WHEN c.NGAY_SINH IS NULL THEN 'Khong ro'
-                   WHEN EXTRACT(YEAR FROM SYSDATE) - TO_NUMBER(SUBSTR(c.NGAY_SINH, 1, 4)) >= 80 THEN '80+'
-                   ELSE TO_CHAR(10 * FLOOR(GREATEST(EXTRACT(YEAR FROM SYSDATE)
-                                                    - TO_NUMBER(SUBSTR(c.NGAY_SINH, 1, 4)), 0) / 10))
-                        || '-' ||
-                        TO_CHAR(10 * FLOOR(GREATEST(EXTRACT(YEAR FROM SYSDATE)
-                                                    - TO_NUMBER(SUBSTR(c.NGAY_SINH, 1, 4)), 0) / 10) + 9)
-              END AS NHOM_TUOI,
-              CASE c.GIOI_TINH WHEN '1' THEN 'Nam' WHEN '0' THEN 'Nu' ELSE 'Khong ro' END AS GIOI_TINH,
-              CASE c.IS_ALIVE WHEN '1' THEN 'Con song' WHEN '0' THEN 'Da mat' ELSE 'Khong ro' END
-                  AS TINH_TRANG_SONG,
-              CASE WHEN c.SO_DINH_DANH IS NOT NULL THEN 'CO_DINH_DANH'
-                   WHEN REGEXP_LIKE(NVL(TRIM(c.SO_CMTND_GOC), '-'), '^[0-9]{9}$') THEN 'CHI_CMND_9_SO'
-                   ELSE 'TRONG'
-              END AS LOAI_GIAY_TO
-       FROM   DHUB.C360_THONG_TIN_CA_NHAN c
-       LEFT JOIN DHUB.V_C360_DM_TINH_HL t ON t.MA_DBHC = SUBSTR(c.MA_TINH, 2, 2)
-       LEFT JOIN DHUB.V_C360_DM_XA_HL   x ON x.MA_DBHC = c.MA_XA)
-GROUP  BY MA_TINH, TEN_TINH, MA_XA, TEN_XA, NHOM_TUOI, GIOI_TINH, TINH_TRANG_SONG, LOAI_GIAY_TO;
+SELECT DECODE(c.MA_TINH, '-', '(khong xac dinh)', c.MA_TINH) AS MA_TINH,
+       NVL(t.TEN, '(khong xac dinh)')                        AS TEN_TINH,
+       DECODE(c.MA_XA, '-', '(khong xac dinh)', c.MA_XA)     AS MA_XA,
+       NVL(x.TEN, '(khong xac dinh)')                        AS TEN_XA,
+       c.NHOM_TUOI, c.GIOI_TINH, c.TINH_TRANG_SONG, c.LOAI_GIAY_TO, c.SO_NGUOI
+FROM   DHUB.C360_TH_DAN_CU c
+LEFT JOIN DHUB.V_C360_DM_TINH_HL t ON t.MA_DBHC = SUBSTR(c.MA_TINH, 2, 2)
+LEFT JOIN DHUB.V_C360_DM_XA_HL   x ON x.MA_DBHC = c.MA_XA;
 
 -- Cờ lỗi theo tỉnh, mỗi (tỉnh, cờ) 1 dòng.
 --   THU_TU 1-9: 9 cờ, cùng thứ tự với V_BI_DQ_CO
@@ -54,22 +37,25 @@ WITH f AS (SELECT COLUMN_VALUE AS CO_LOI, ROWNUM AS THU_TU
            FROM   TABLE(SYS.ODCIVARCHAR2LIST(
                       'TINH_KHONG_MAP', 'XA_KHONG_MAP', 'XA_MO_HO', 'TINH_LECH_XA', 'NGAY_SINH_LOI',
                       'SDT_LOI', 'KHONG_SO_DINH_DANH', 'QUOC_TICH_KHONG_MAP', 'DAN_TOC_KHONG_MAP'))),
-     c AS (SELECT NVL(n.MA_TINH, '(khong xac dinh)') AS MA_TINH,
-                  NVL(t.TEN, '(khong xac dinh)')     AS TEN_TINH,
-                  n.DQ_FLAGS
-           FROM   DHUB.C360_THONG_TIN_CA_NHAN n
+     c AS (SELECT DECODE(n.MA_TINH, '-', '(khong xac dinh)', n.MA_TINH) AS MA_TINH,
+                  NVL(t.TEN, '(khong xac dinh)')                        AS TEN_TINH,
+                  n.DQ_FLAGS, n.SO_NGUOI
+           FROM   DHUB.C360_TH_DQ n
            LEFT JOIN DHUB.V_C360_DM_TINH_HL t ON t.MA_DBHC = SUBSTR(n.MA_TINH, 2, 2))
 SELECT c.MA_TINH, c.TEN_TINH, f.CO_LOI, f.THU_TU,
-       COUNT(CASE WHEN INSTR(';' || c.DQ_FLAGS || ';', ';' || f.CO_LOI || ';') > 0 THEN 1 END) AS SO_DONG,
-       COUNT(*) AS TONG_DONG
+       NVL(SUM(CASE WHEN INSTR(';' || c.DQ_FLAGS || ';', ';' || f.CO_LOI || ';') > 0 THEN c.SO_NGUOI END), 0)
+           AS SO_DONG,
+       SUM(c.SO_NGUOI) AS TONG_DONG
 FROM   f CROSS JOIN c
 GROUP  BY c.MA_TINH, c.TEN_TINH, f.CO_LOI, f.THU_TU
 UNION ALL
-SELECT MA_TINH, TEN_TINH, 'SACH_HOAN_TOAN', 0, COUNT(CASE WHEN DQ_FLAGS IS NULL THEN 1 END), COUNT(*)
+SELECT MA_TINH, TEN_TINH, 'SACH_HOAN_TOAN', 0,
+       NVL(SUM(CASE WHEN DQ_FLAGS = '-' THEN SO_NGUOI END), 0), SUM(SO_NGUOI)
 FROM   c
 GROUP  BY MA_TINH, TEN_TINH
 UNION ALL
-SELECT MA_TINH, TEN_TINH, 'CO_IT_NHAT_1_LOI', 10, COUNT(DQ_FLAGS), COUNT(*)
+SELECT MA_TINH, TEN_TINH, 'CO_IT_NHAT_1_LOI', 10,
+       NVL(SUM(CASE WHEN DQ_FLAGS <> '-' THEN SO_NGUOI END), 0), SUM(SO_NGUOI)
 FROM   c
 GROUP  BY MA_TINH, TEN_TINH;
 

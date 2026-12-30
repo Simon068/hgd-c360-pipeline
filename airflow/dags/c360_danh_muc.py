@@ -2,7 +2,7 @@
 
 (luồng đã dựng) không chạy chồng c360_khoi_tao -> luồng đang bình thường -> tắt job Near Real-time ->
 Full Load 3 bảng danh mục -> làm mới Map -> (danh mục đổi) C360_FULL_LOAD -> bật lại job Near Real-time ->
-đưa người có ngày sinh vừa hết là tương lai vào Queue
+đưa người có ngày sinh / ngày sửa vừa hết là tương lai vào Queue
 
 Luồng đang bình thường = job Near Real-time bật, Sink RUNNING, trigger ghi Queue bật. DAG khởi tạo hỏng
 giữa chừng (Mirror / C360 dở dang) mà chưa sửa thì DAG này dừng ngay, không chạy đè lên trạng thái đó.
@@ -11,8 +11,9 @@ Chỉ nạp lại C360 khi Map / danh mục mà view 05 dùng khác lần nạp 
 vẫn ra cùng kết quả nhưng đổi SYNC_DATE cả bảng (API 4 trả cả bảng) và làm C360 rỗng trong lúc nạp.
 So sau khi làm mới Map vì hiệu lực địa bàn tính theo SYSDATE: danh mục không đổi vẫn có thể
 có xã hết hiệu lực qua đêm. Đối soát 01:00 kiểm tra kết quả lần chạy này.
-Ngày sinh cũng so với SYSDATE nhưng chỉ vài người đổi mỗi ngày: đưa vào Queue thay vì nạp lại C360,
-chạy sau khi bật Near Real-time để bước này hỏng cũng không bỏ job tắt.
+Ngày sinh và ngày sửa cũng so với SYSDATE nhưng chỉ vài người đổi mỗi ngày: đưa vào Queue thay vì nạp lại
+C360. Sang năm mới thì cùng bước này tính lại nhóm tuổi của bảng tổng hợp. Chạy sau khi bật Near Real-time
+để bước này hỏng cũng không bỏ job tắt.
 """
 from datetime import timedelta
 
@@ -66,12 +67,12 @@ with DAG(
         return doi
 
     @task
-    def xep_lai_ngay_sinh():
+    def xep_lai_theo_ngay():
         with db.connect("dst") as conn, conn.cursor() as cur:
             so_dong = cur.var(int)
-            cur.callproc("DHUB.C360_XEP_LAI_NGAY_SINH", [so_dong])
-        print(f"{so_dong.getvalue()} nguoi co ngay sinh vua hop le -> Queue")
+            cur.callproc("DHUB.C360_XEP_LAI_THEO_NGAY", [so_dong])
+        print(f"{so_dong.getvalue()} nguoi co ngay sinh / ngay sua can tinh lai -> Queue")
 
     (da_khoi_tao() >> khong_chay_chong("c360_khoi_tao") >> luong_binh_thuong() >> tat_near_real_time()
      >> full_load_danh_muc() >> lam_moi_map() >> danh_muc_doi() >> nap_c360()
-     >> bat_near_real_time.override(trigger_rule="none_failed")() >> xep_lai_ngay_sinh())
+     >> bat_near_real_time.override(trigger_rule="none_failed")() >> xep_lai_theo_ngay())

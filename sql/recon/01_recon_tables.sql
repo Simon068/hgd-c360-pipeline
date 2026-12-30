@@ -23,7 +23,7 @@ CREATE TABLE DHUB.RECON_KET_QUA (
     RUN_ID        NUMBER             NOT NULL,
     -- NGUON_MIRROR / MIRROR_C360 / CHAT_LUONG
     NHOM          VARCHAR2(20 BYTE)  NOT NULL,
-    -- vd SO_DONG, NOI_DUNG, SO_CONG_DAN, NHIEU_HO_MAU, CON_SOT, HO_SO_LOI, CO_LOI
+    -- vd SO_DONG, NOI_DUNG, SO_CONG_DAN, NHIEU_HO_MAU, CON_SOT, HO_SO_LOI, BANG_TONG_HOP, CO_LOI
     CHI_TIEU      VARCHAR2(30 BYTE)  NOT NULL,
     -- phạm vi của chỉ tiêu: 'TONG', mã tỉnh như nguồn ghi, tên cờ lỗi...
     PHAM_VI       VARCHAR2(50 BYTE)  NOT NULL,

@@ -52,18 +52,38 @@ FETCH  FIRST :so_dong ROWS ONLY"""
 
 
 # ---------- API 4: bản ghi thay đổi, phân trang theo con trỏ (SYNC_DATE, ID) ----------
+# THAO_TAC = 'U': người mới hoặc vừa đổi, đủ trường; 'D': người không còn trên C360, chỉ có mã, ID, SYNC_DATE.
+COT_XOA = ("MA_CD AS MA_SO_BHXH, "
+           + ", ".join(f"NULL AS {c.split()[-1]}" for c in " ".join(COT.split()).split(", ")[1:-3])
+           + ", ID, NULL AS DQ_FLAGS, SYNC_DATE")
+
+# Dòng đứng sau con trỏ, chia 3 khoảng để mỗi khoảng đi thẳng tới chỗ cần đọc trong index. Viết gộp
+# "SYNC_DATE >= :sd AND (... OR ...)" thì mỗi trang đọc lại index từ đầu ngày giờ đó, mà Full Load ghi cùng
+# 1 SYNC_DATE cho cả bảng: trang càng về sau càng chậm.
+SAU_CON_TRO = ("AND SYNC_DATE = :sd AND NVL(ID, '-') = :id AND MA_CD > :ma",
+               "AND SYNC_DATE = :sd AND NVL(ID, '-') > :id",
+               "AND SYNC_DATE > :sd")
+
+
 def sql_thay_doi(co_con_tro):
-    """Trang đầu: không có con trỏ. Trang sau: lấy dòng đứng sau cặp (SYNC_DATE, ID) của trang trước.
-    Cần cả ID: Full Load ghi cùng 1 SYNC_DATE cho cả bảng, chỉ SYNC_DATE thì không phân trang được."""
-    sau_con_tro = ("AND SYNC_DATE >= :sd AND (SYNC_DATE > :sd OR ID > :id)"
-                   if co_con_tro else "")
-    return f"""
-SELECT {COT} FROM {BANG}
--- độ trễ an toàn: bỏ qua lô Near Real-time vừa ghi, có thể chưa COMMIT xong
-WHERE  SYNC_DATE <= SYSDATE - :do_tre / 86400
-       {sau_con_tro}
-ORDER  BY SYNC_DATE, ID
-FETCH  FIRST :so_dong ROWS ONLY"""
+    """Trang đầu: không có con trỏ. Trang sau: lấy dòng đứng sau dòng cuối của trang trước.
+    Cần cả ID: Full Load ghi cùng 1 SYNC_DATE cho cả bảng, chỉ SYNC_DATE thì không phân trang được.
+    MA_CD chỉ dùng khi ID trống hoặc trùng.
+
+    Độ trễ an toàn: bỏ qua lô vừa ghi, có thể chưa COMMIT xong. Lô chạy lâu hơn độ trễ cũng không bị bỏ sót:
+    mọi lô đều khóa Sync Control nên COMMIT lần lượt, dòng của lô sau luôn đứng sau con trỏ đã trả."""
+    phan = []
+    for thao_tac, bang, cot in (("U", BANG, COT), ("D", "DHUB.C360_DA_XOA", COT_XOA)):
+        for dieu_kien in SAU_CON_TRO if co_con_tro else ("",):
+            phan.append(f"""
+SELECT * FROM (
+    SELECT '{thao_tac}' AS THAO_TAC, {cot} FROM {bang}
+    WHERE  SYNC_DATE <= SYSDATE - :do_tre / 86400 {dieu_kien}
+    ORDER  BY SYNC_DATE, NVL(ID, '-'), MA_CD)
+WHERE ROWNUM <= :so_dong""")
+    return ("SELECT * FROM (" + "\nUNION ALL".join(phan) + """)
+ORDER  BY SYNC_DATE, NVL(ID, '-'), MA_SO_BHXH
+FETCH  FIRST :so_dong ROWS ONLY""")
 
 
 # ---------- Xác thực và audit ----------
