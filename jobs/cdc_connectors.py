@@ -124,10 +124,12 @@ def skip_to_end(name):
 
 
 def wait_snapshot(name, timeout=300):
-    """Chờ Source lưu offset đầu tiên, trả về SCN S: Source đọc redo từ S trở đi.
+    """Chờ Source chụp xong cấu trúc bảng, trả về SCN S: Source đọc redo từ S trở đi.
 
-    Với snapshot no_data, offset có snapshot_scn ngay sau khi chụp cấu trúc bảng, còn
-    snapshot_completed = false cho đến thay đổi đầu tiên ở nguồn; không cần chờ cờ đó.
+    Phải chờ offset hết khóa "snapshot" (snapshot_completed = false). Source dừng khi offset còn ở
+    trạng thái này thì lúc bật lại Debezium coi như snapshot dở, chụp lại từ SCN hiện tại và bỏ qua mọi
+    thay đổi trong lúc dừng mà vẫn báo RUNNING. Nguồn chưa có thay đổi nào thì offset chỉ thoát
+    trạng thái này nhờ heartbeat.interval.ms trong vss-source.json.
     Giao dịch mở trước S, COMMIT sau S: vss-source.json đặt
     internal.log.mining.transaction.snapshot.boundary.mode = all (mặc định skip bỏ phần ghi trước S),
     Source đọc giao dịch đó từ đầu (offset có snapshot_pending_tx); S vẫn là snapshot_scn.
@@ -135,11 +137,11 @@ def wait_snapshot(name, timeout=300):
     deadline = time.time() + timeout
     while time.time() < deadline:
         for o in requests.get(f"{URL}/connectors/{name}/offsets", timeout=30).json().get("offsets", []):
-            if o["offset"].get("snapshot_scn"):
+            if o["offset"].get("snapshot_scn") and "snapshot" not in o["offset"]:
                 print(f"{name}: S = {o['offset']['snapshot_scn']}")
                 return int(o["offset"]["snapshot_scn"])
         time.sleep(10)
-    raise RuntimeError(f"{name}: chua co offset sau {timeout}s")
+    raise RuntimeError(f"{name}: chua co offset hoac snapshot chua xong sau {timeout}s")
 
 
 def wait_running(name, timeout=120):

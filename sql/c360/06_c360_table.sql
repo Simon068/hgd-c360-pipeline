@@ -29,7 +29,7 @@ CREATE TABLE DHUB.C360_THONG_TIN_CA_NHAN (
     -- Ngày sinh: 'YYYYMMDD' / 'YYYYMM' / 'YYYY'; NULL nếu sai lịch hoặc năm ngoài khoảng hợp lý
     NGAY_SINH           VARCHAR2(8 BYTE),
     NGAY_SINH_GOC       NUMBER,
-    -- 12 số: lấy từ SO_CCCD, không có 12 số thì xét SO_CMTND
+    -- 12 số đúng cấu trúc CCCD: lấy từ SO_CCCD, không hợp lệ thì xét SO_CMTND
     SO_DINH_DANH        VARCHAR2(12 BYTE),
     -- giữ CMND gốc: BI cần tách "chỉ có CMND 9 số" với "trống"
     SO_CMTND_GOC        VARCHAR2(50 BYTE),

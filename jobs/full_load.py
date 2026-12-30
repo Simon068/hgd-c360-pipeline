@@ -2,7 +2,7 @@
 
 Chạy từ thư mục gốc repo (cần Java 17 + jars/ojdbc11.jar):
     python -m jobs.full_load
-    python -m jobs.full_load --num-partitions 8 --fetchsize 10000 --batchsize 10000
+    python -m jobs.full_load --num-partitions 8 --threads 4 --fetchsize 10000 --batchsize 10000
     python -m jobs.full_load --tables VSS_DM_DBHC,VSS_DM_DANTOC     # chỉ nạp một số bảng
 
 Các bước (xem docs/Basic_and_Detail_Design.md, Bước 3):
@@ -47,7 +47,9 @@ QUEUE_TRIGGER = "TRG_MIR_NHANKHAU_QUEUE"
 def parse_args():
     ap = argparse.ArgumentParser(description="Full Load nguon VSS -> Mirror DHUB")
     ap.add_argument("--num-partitions", type=int, default=8,
-                    help="so luong doc song song bang chinh = so ket noi dong thoi vao nguon")
+                    help="so phan chia bang chinh, moi phan la 1 truy van")
+    ap.add_argument("--threads", type=int, default=2,
+                    help="so phan doc / ghi cung luc = so ket noi dong thoi vao nguon")
     ap.add_argument("--fetchsize", type=int, default=10000, help="so dong moi lan fetch JDBC")
     ap.add_argument("--batchsize", type=int, default=10000, help="so dong moi lan ghi JDBC")
     ap.add_argument("--tables", default="", help="chi nap cac bang nay (ten khong schema), cach dau phay")
@@ -71,8 +73,17 @@ def current_scn(conn):
         return cur.fetchone()[0]
 
 
-def custom_schema(conn, table):
-    """Cột NUMBER không precision/scale.
+def mirror_columns(conn, target):
+    """Các cột của bảng Mirror: chỉ đọc đúng các cột này ở nguồn (Mirror nhân khẩu giữ 23 / 111 cột)."""
+    owner, name = target.split(".")
+    with conn.cursor() as cur:
+        cur.execute("SELECT column_name FROM all_tab_columns WHERE owner = :1 AND table_name = :2 "
+                    "ORDER BY column_id", [owner, name])
+        return [r[0] for r in cur]
+
+
+def custom_schema(conn, table, columns):
+    """Cột NUMBER không precision/scale, trong các cột được đọc.
 
     Spark mặc định đọc thành DECIMAL(38,10): chỉ còn 28 chữ số phần nguyên, giá trị lớn hơn bị tràn.
     Các cột này ở nguồn là số nguyên mã hóa (ngày YYYYMMDD, cờ trạng thái) -> đọc thành DECIMAL(38,0).
@@ -83,14 +94,14 @@ def custom_schema(conn, table):
         cur.execute("SELECT column_name FROM all_tab_columns WHERE owner = :1 AND table_name = :2 "
                     "AND data_type = 'NUMBER' AND data_precision IS NULL AND data_scale IS NULL "
                     "ORDER BY column_id", [owner, name])
-        cols = [r[0] for r in cur]
+        cols = [r[0] for r in cur if r[0] in columns]
     return ", ".join(f"{c} DECIMAL(38,0)" for c in cols)
 
 
 def ma_cd_predicates(n):
     """Chia việc đọc bảng chính thành n điều kiện WHERE trên cột chuỗi MA_CD.
 
-    Spark mở 1 kết nối cho mỗi điều kiện, chạy tối đa n truy vấn đồng thời vào nguồn.
+    Spark mở 1 kết nối cho mỗi điều kiện, chạy cùng lúc tối đa --threads truy vấn vào nguồn.
     Các điều kiện phải rời nhau và phủ kín mọi dòng (kể cả MA_CD có ký tự bất kỳ),
     nếu không sẽ mất hoặc trùng dòng.
 
@@ -100,7 +111,8 @@ def ma_cd_predicates(n):
       * Băm đều trên mọi ký tự -> các luồng cân bằng, kể cả khi mọi MA_CD cùng tiền tố '01'
       * Không cần truy vấn thêm để tính mốc như cách chia theo khoảng giá trị
     Nguồn không có index trên MA_CD nên mỗi điều kiện là 1 lần quét toàn bảng:
-    n luồng = n lần quét đồng thời -> giữ n vừa phải (--num-partitions).
+    chia nhiều phần để mỗi lần đọc nhỏ, còn số lần quét đồng thời do --threads giữ. RAM của Spark tăng theo
+    --threads: 8 luồng trong container Airflow 3 GB bị dừng vì hết RAM, 2 luồng thì đủ (đo 30/12).
     """
     return [f"ORA_HASH(MA_CD, {n - 1}) = {i}" for i in range(n)]
 
@@ -143,12 +155,13 @@ def gather_main_stats(conn):
         cur.execute(f"BEGIN DBMS_STATS.GATHER_TABLE_STATS(USER, '{MAIN_MIRROR}', no_invalidate => FALSE); END;")
 
 
-def load_table(spark, src_conn, source, target, split_col, scn, args):
+def load_table(spark, src_conn, dst_conn, source, target, split_col, scn, args):
+    columns = mirror_columns(dst_conn, target)
     props = jdbc_props("src", fetchsize=args.fetchsize)
-    schema = custom_schema(src_conn, source)
+    schema = custom_schema(src_conn, source, columns)
     if schema:
         props["customSchema"] = schema
-    snapshot = f"(SELECT * FROM {source} AS OF SCN {scn}) t"
+    snapshot = f"(SELECT {', '.join(columns)} FROM {source} AS OF SCN {scn}) t"
     predicates = ma_cd_predicates(args.num_partitions) if split_col else None
     df = spark.read.jdbc(jdbc_url(), snapshot, predicates=predicates, properties=props)
     df.write.jdbc(jdbc_url(), target, mode="append",
@@ -178,7 +191,7 @@ def main():
         raise SystemExit(f"Khong thay driver JDBC: {JAR}")
 
     spark = (SparkSession.builder.appName("full_load_vss_mirror")
-             .master(f"local[{args.num_partitions}]")
+             .master(f"local[{args.threads}]")
              # Đưa driver vào classpath lúc khởi động JVM (local mode). Không dùng spark.jars:
              # trên Windows nó gọi Hadoop FileSystem và đòi HADOOP_HOME/winutils.exe.
              .config("spark.driver.extraClassPath", str(JAR))
@@ -201,7 +214,7 @@ def main():
             prepare_mirror(dst, [t for _, t, _ in pairs])
             for source, target, split_col in pairs:
                 t1 = time.time()
-                load_table(spark, src, source, target, split_col, scn, args)
+                load_table(spark, src, dst, source, target, split_col, scn, args)
                 print(f"  nap {source} -> {target}: {time.time() - t1:.1f}s")
             if has_main:
                 t1 = time.time()

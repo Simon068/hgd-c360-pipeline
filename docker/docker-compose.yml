@@ -140,7 +140,8 @@ services:
   airflow:
     # Lập lịch job (Đề tuần 4): 1 container "airflow standalone" (scheduler, dag-processor,
     # api-server, triggerer), LocalExecutor, metadata SQLite trên volume.
-    # Task Full Load chạy Spark ngay trong container (~2 GB): tắt Superset trước khi chạy DAG khởi tạo.
+    # Task Full Load chạy Spark ngay trong container (~2 GB): máy ít RAM thì tắt Superset trước khi chạy
+    # DAG khởi tạo.
     profiles: ["airflow"]
     build: ./airflow
     image: hgd-airflow:3.4.1
@@ -162,6 +163,9 @@ services:
       # Mặc định DAG mới bị tạm dừng -> DAG đối soát không tự chạy theo lịch trên môi trường mới
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
       AIRFLOW__CORE__DEFAULT_TIMEZONE: Asia/Ho_Chi_Minh
+      # LocalExecutor mở sẵn đủ số tiến trình này (mặc định 32) dù không có task: 32 tiến trình chiếm khoảng
+      # 1,6 GB, không còn chỗ cho Spark trong mem_limit 3 GB. 3 DAG của dự án chỉ chạy 1-2 task cùng lúc.
+      AIRFLOW__CORE__PARALLELISM: "4"
       # Code generator / jobs mount vào /opt/hgd; kết nối lấy từ đây, không mount docker/.env
       PYTHONPATH: /opt/hgd
       ORACLE_DSN: oracle:1521/${ORACLE_PDB:?Dat ORACLE_PDB trong docker/.env}

@@ -30,7 +30,9 @@ with DAG(
     max_active_runs=1,
     default_args={"retries": 1, "retry_delay": timedelta(minutes=2)},
     params={"num_partitions": Param(8, type="integer", minimum=1, maximum=16,
-                                    description="So luong Spark doc song song bang nhan khau")},
+                                    description="So phan chia bang nhan khau"),
+            "threads": Param(2, type="integer", minimum=1, maximum=16,
+                             description="So phan Spark doc / ghi cung luc (RAM tang theo so nay)")},
     tags=["c360"],
 ):
 
@@ -64,7 +66,8 @@ with DAG(
             raise RuntimeError("Khong chay Full Load khi job Near Real-time dang bat: "
                                "Clear lai tu dau DAG (khong_chay_chong)")
         s = ti.xcom_pull(task_ids="source_doc_lai")
-        return f"python -m jobs.full_load --num-partitions {params['num_partitions']} --min-scn {s}"
+        return (f"python -m jobs.full_load --num-partitions {params['num_partitions']} "
+                f"--threads {params['threads']} --min-scn {s}")
 
     @task
     def bat_sink():

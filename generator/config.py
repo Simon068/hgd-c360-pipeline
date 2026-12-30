@@ -7,6 +7,9 @@ Xem docs/Basic_and_Detail_Design.md, Bước 2. Đổi tỷ lệ ở đây, khô
 DEFAULT_PERSONS = 1000
 DEFAULT_SEED = 42
 DEFAULT_BATCH = 5000
+# Script 1 sinh và ghi từng khúc chừng này công dân rồi bỏ khỏi RAM: 100.000 người chiếm khoảng 200 MB,
+# giữ cả 8 triệu người trong RAM thì cần khoảng 16 GB.
+SEED_CHUNK = 100000
 
 # Thư mục chứa 3 file CSV danh mục thật (DM_DBHC_*.csv, DM_DAN_TOC_*.csv, DM_QUOC_TICH_*.csv),
 # tính từ thư mục đang chạy (gốc repo)

@@ -5,10 +5,11 @@
 -- DB sẽ SHUTDOWN / STARTUP một lần; dữ liệu trên volume giữ nguyên.
 
 -- Nơi lưu archive log (LogMiner đọc lại thay đổi từ đây khi redo đã bị ghi đè).
--- 30G (26/12, trước là 10G): image gvenzl slim không có RMAN nên archive log không xóa được
--- theo cách thông thường, cộng dồn qua các lần chạy; FRA đầy thì Oracle dừng ghi. Chạy 1 triệu
--- người cần thêm vài GB. Đổi trên DB đang chạy: ALTER SYSTEM như dòng dưới (không cần khởi động lại).
-ALTER SYSTEM SET db_recovery_file_dest_size = 30G SCOPE=BOTH;
+-- 80G: image gvenzl slim không có RMAN nên archive log không xóa được
+-- theo cách thông thường, cộng dồn qua các lần chạy; FRA đầy thì Oracle dừng ghi. Dựng luồng
+-- ở 8 triệu dòng sinh khoảng 45 GB (ước tính từ lần chạy 100.000 dòng). Đây là mức trần, chỉ chiếm đĩa
+-- khi có log thật. Đổi trên DB đang chạy: ALTER SYSTEM như dòng dưới (không cần khởi động lại).
+ALTER SYSTEM SET db_recovery_file_dest_size = 80G SCOPE=BOTH;
 ALTER SYSTEM SET db_recovery_file_dest = '/opt/oracle/oradata/FREE/fra' SCOPE=BOTH;
 
 SHUTDOWN IMMEDIATE

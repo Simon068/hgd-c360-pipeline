@@ -7,6 +7,9 @@
 -- Full Load và Near Real-time đều đọc view này, logic chuẩn hóa chỉ nằm ở một chỗ (Đề Phần 2 mục 5).
 -- Chỉ LEFT JOIN theo khóa duy nhất nên không mất dòng, không nhân đôi dòng.
 -- Không ra giá trị chuẩn thì để NULL và gắn cờ, không đẩy giá trị gốc sang cột chuẩn.
+-- Cờ chỉ báo giá trị SAI: nguồn để trống thì cột chuẩn cũng NULL và không gắn cờ. Ngoại lệ KHONG_SO_DINH_DANH
+-- (thiếu số định danh chính là lỗi). '00TTT' / '000' / '00' là có khai báo nhưng không xác định được tỉnh:
+-- gắn TINH_KHONG_MAP nếu xã cũng không cho ra tỉnh.
 --
 -- Mã cờ (tên theo Đề Phần 3 mục 2; 2 cờ cuối do Đề Phần 2 mục 4 yêu cầu, đặt tên theo mẫu *_KHONG_MAP):
 --   TINH_KHONG_MAP, XA_KHONG_MAP, XA_MO_HO, TINH_LECH_XA: bật khi bất kỳ nhóm nào trong 3 nhóm địa chỉ lỗi
@@ -20,31 +23,32 @@ b1 AS (
            v.NGAY_SINH, v.SO_CMTND, v.DM_DAN_TOC_ID,
            v.MA_TINH, v.MA_XA, v.MA_TINH_LH, v.MA_XA_LH, v.MA_TINH_KS, v.MA_XA_KS,
            TRIM(v.QUOC_TICH)                                 AS QUOC_TICH,
-           TRIM(v.SO_CCCD)                                   AS CCCD,
-           TRIM(v.SO_CMTND)                                  AS CMTND,
+           -- giấy tờ, SĐT: bỏ dấu cách, chấm, gạch, dấu +; giữ chữ cái để giá trị có chữ vẫn bị coi là sai
+           REGEXP_REPLACE(v.SO_CCCD,  '[^[:alnum:]]', '')    AS CCCD,
+           REGEXP_REPLACE(v.SO_CMTND, '[^[:alnum:]]', '')    AS CMTND,
            TO_CHAR(v.NGAY_SINH)                              AS NS,
            TRIM(REGEXP_REPLACE(v.HO_TEN, '[[:space:]]+', ' ')) AS HO_TEN,
-           REGEXP_REPLACE(v.PHONE_NUMBER, '[[:space:]]', '') AS SDT,
-           -- khóa xã 5 số: bù số 0 bị mất ('4' -> '00004'); kiểm tra dạng trước vì LPAD cắt chuỗi dài hơn 5
-           CASE WHEN REGEXP_LIKE(v.MA_XA,    '^[0-9]{1,5}$') THEN LPAD(v.MA_XA,    5, '0') END AS K_XA,
-           CASE WHEN REGEXP_LIKE(v.MA_XA_LH, '^[0-9]{1,5}$') THEN LPAD(v.MA_XA_LH, 5, '0') END AS K_XA_LH,
-           CASE WHEN REGEXP_LIKE(v.MA_XA_KS, '^[0-9]{1,5}$') THEN LPAD(v.MA_XA_KS, 5, '0') END AS K_XA_KS,
+           REGEXP_REPLACE(v.PHONE_NUMBER, '[^[:alnum:]]', '') AS SDT,
+           -- khóa xã 5 số: bù số 0 bị mất ('4' -> '00004'), bỏ khoảng trắng 2 đầu; kiểm tra dạng trước vì LPAD cắt chuỗi dài hơn 5
+           CASE WHEN REGEXP_LIKE(TRIM(v.MA_XA),    '^[0-9]{1,5}$') THEN LPAD(TRIM(v.MA_XA),    5, '0') END AS K_XA,
+           CASE WHEN REGEXP_LIKE(TRIM(v.MA_XA_LH), '^[0-9]{1,5}$') THEN LPAD(TRIM(v.MA_XA_LH), 5, '0') END AS K_XA_LH,
+           CASE WHEN REGEXP_LIKE(TRIM(v.MA_XA_KS), '^[0-9]{1,5}$') THEN LPAD(TRIM(v.MA_XA_KS), 5, '0') END AS K_XA_KS,
            -- khóa tỉnh 2 số: '01TTT' / '001' / '01' / '1' -> '01'; '00' = không xác định -> NULL,
            -- mã sai dạng -> '??' (có khai báo nhưng không tra được, khác với để trống)
-           CASE WHEN v.MA_TINH IS NULL OR v.MA_TINH IN ('00TTT', '000', '00', '0') THEN NULL
-                WHEN REGEXP_LIKE(v.MA_TINH, '^[0-9]{2}TTT$') THEN SUBSTR(v.MA_TINH, 1, 2)
-                WHEN REGEXP_LIKE(v.MA_TINH, '^0[0-9]{2}$')   THEN SUBSTR(v.MA_TINH, 2, 2)
-                WHEN REGEXP_LIKE(v.MA_TINH, '^[0-9]{1,2}$')  THEN LPAD(v.MA_TINH, 2, '0')
+           CASE WHEN TRIM(v.MA_TINH) IS NULL OR TRIM(v.MA_TINH) IN ('00TTT', '000', '00', '0') THEN NULL
+                WHEN REGEXP_LIKE(TRIM(v.MA_TINH), '^[0-9]{2}TTT$') THEN SUBSTR(TRIM(v.MA_TINH), 1, 2)
+                WHEN REGEXP_LIKE(TRIM(v.MA_TINH), '^0[0-9]{2}$')   THEN SUBSTR(TRIM(v.MA_TINH), 2, 2)
+                WHEN REGEXP_LIKE(TRIM(v.MA_TINH), '^[0-9]{1,2}$')  THEN LPAD(TRIM(v.MA_TINH), 2, '0')
                 ELSE '??' END AS K_TINH,
-           CASE WHEN v.MA_TINH_LH IS NULL OR v.MA_TINH_LH IN ('00TTT', '000', '00', '0') THEN NULL
-                WHEN REGEXP_LIKE(v.MA_TINH_LH, '^[0-9]{2}TTT$') THEN SUBSTR(v.MA_TINH_LH, 1, 2)
-                WHEN REGEXP_LIKE(v.MA_TINH_LH, '^0[0-9]{2}$')   THEN SUBSTR(v.MA_TINH_LH, 2, 2)
-                WHEN REGEXP_LIKE(v.MA_TINH_LH, '^[0-9]{1,2}$')  THEN LPAD(v.MA_TINH_LH, 2, '0')
+           CASE WHEN TRIM(v.MA_TINH_LH) IS NULL OR TRIM(v.MA_TINH_LH) IN ('00TTT', '000', '00', '0') THEN NULL
+                WHEN REGEXP_LIKE(TRIM(v.MA_TINH_LH), '^[0-9]{2}TTT$') THEN SUBSTR(TRIM(v.MA_TINH_LH), 1, 2)
+                WHEN REGEXP_LIKE(TRIM(v.MA_TINH_LH), '^0[0-9]{2}$')   THEN SUBSTR(TRIM(v.MA_TINH_LH), 2, 2)
+                WHEN REGEXP_LIKE(TRIM(v.MA_TINH_LH), '^[0-9]{1,2}$')  THEN LPAD(TRIM(v.MA_TINH_LH), 2, '0')
                 ELSE '??' END AS K_TINH_LH,
-           CASE WHEN v.MA_TINH_KS IS NULL OR v.MA_TINH_KS IN ('00TTT', '000', '00', '0') THEN NULL
-                WHEN REGEXP_LIKE(v.MA_TINH_KS, '^[0-9]{2}TTT$') THEN SUBSTR(v.MA_TINH_KS, 1, 2)
-                WHEN REGEXP_LIKE(v.MA_TINH_KS, '^0[0-9]{2}$')   THEN SUBSTR(v.MA_TINH_KS, 2, 2)
-                WHEN REGEXP_LIKE(v.MA_TINH_KS, '^[0-9]{1,2}$')  THEN LPAD(v.MA_TINH_KS, 2, '0')
+           CASE WHEN TRIM(v.MA_TINH_KS) IS NULL OR TRIM(v.MA_TINH_KS) IN ('00TTT', '000', '00', '0') THEN NULL
+                WHEN REGEXP_LIKE(TRIM(v.MA_TINH_KS), '^[0-9]{2}TTT$') THEN SUBSTR(TRIM(v.MA_TINH_KS), 1, 2)
+                WHEN REGEXP_LIKE(TRIM(v.MA_TINH_KS), '^0[0-9]{2}$')   THEN SUBSTR(TRIM(v.MA_TINH_KS), 2, 2)
+                WHEN REGEXP_LIKE(TRIM(v.MA_TINH_KS), '^[0-9]{1,2}$')  THEN LPAD(TRIM(v.MA_TINH_KS), 2, '0')
                 ELSE '??' END AS K_TINH_KS
     FROM   DHUB.V_C360_NHANKHAU_HOP_LE v
 ),
@@ -75,16 +79,20 @@ b2 AS (
                      AND VALIDATE_CONVERSION(b.NS AS DATE, 'YYYYMMDD') = 1
                      AND b.NS <= TO_CHAR(SYSDATE, 'YYYYMMDD')              THEN b.NS
            END AS NS_CHUAN,
-           -- Số định danh: SO_CCCD trước, không đủ 12 số thì xét SO_CMTND
-           CASE WHEN REGEXP_LIKE(b.CCCD,  '^[0-9]{12}$') THEN b.CCCD
-                WHEN REGEXP_LIKE(b.CMTND, '^[0-9]{12}$') THEN b.CMTND
+           -- Số định danh: SO_CCCD trước, không hợp lệ thì xét SO_CMTND. Hợp lệ = 12 số theo cấu trúc CCCD:
+           -- 3 số đầu là mã nơi đăng ký khai sinh (tỉnh, hoặc nước nếu khai sinh ở nước ngoài; không có 000),
+           -- số thứ 4 là thế kỷ + giới tính (0-3: sinh 1900-2099); 12 số giống hệt nhau là số điền cho có
+           CASE WHEN REGEXP_LIKE(b.CCCD,  '^[0-9]{3}[0-3][0-9]{8}$')
+                     AND NOT REGEXP_LIKE(b.CCCD,  '^000|^([0-9])\1{11}$') THEN b.CCCD
+                WHEN REGEXP_LIKE(b.CMTND, '^[0-9]{3}[0-3][0-9]{8}$')
+                     AND NOT REGEXP_LIKE(b.CMTND, '^000|^([0-9])\1{11}$') THEN b.CMTND
            END AS SDD_CHUAN,
-           -- Số điện thoại
-           CASE WHEN REGEXP_LIKE(b.SDT, '^0[0-9]{9,10}$')        THEN b.SDT
-                WHEN REGEXP_LIKE(b.SDT, '^840[0-9]{9,10}$')      THEN SUBSTR(b.SDT, 3)
+           -- Số điện thoại: đưa về dạng bắt đầu bằng 0 (kiểm đầu số ở b3)
+           CASE WHEN REGEXP_LIKE(b.SDT, '^840[0-9]{9,10}$')      THEN SUBSTR(b.SDT, 3)
                 WHEN REGEXP_LIKE(b.SDT, '^84[1-9][0-9]{8,9}$')   THEN '0' || SUBSTR(b.SDT, 3)
                 WHEN REGEXP_LIKE(b.SDT, '^[1-9][0-9]{8}$')       THEN '0' || b.SDT
-           END AS SDT_CHUAN,
+                ELSE b.SDT
+           END AS SDT_0,
            -- Dân tộc, quốc tịch
            d.MA                AS DT_MA,
            d.TEN               AS DT_TEN,
@@ -105,6 +113,12 @@ b2 AS (
     LEFT   JOIN (SELECT MA, MAX(TEN) AS TEN FROM DHUB.MIR_VSS_DM_QUOC_TICH
                  GROUP BY MA HAVING COUNT(*) = 1)  qm ON qm.MA = b.QUOC_TICH
     LEFT   JOIN DHUB.MIR_VSS_DM_QUOC_TICH qi ON TO_CHAR(qi.ID) = b.QUOC_TICH
+),
+b3 AS (
+    -- 10 số (đầu 02-09) hoặc 11 số (đầu 01-08: di động đầu 01x cũ, máy bàn); '0000000000' không qua được
+    SELECT b.*,
+           CASE WHEN REGEXP_LIKE(b.SDT_0, '^0([2-9][0-9]{8}|[1-8][0-9]{9})$') THEN b.SDT_0 END AS SDT_CHUAN
+    FROM   b2 b
 )
 -- Bước 3: xuất đúng cột của bảng 06 và nối cờ
 SELECT MA_CD, MA_CD_OLD, MA_HO_GD, ID,
@@ -138,18 +152,23 @@ SELECT MA_CD, MA_CD_OLD, MA_HO_GD, ID,
        MA_TINH_KS    AS MA_TINH_KS_GOC,
        MA_XA_KS      AS MA_XA_KS_GOC,
        RTRIM(
-           CASE WHEN TINH_CHUAN IS NULL OR TINH_LH_CHUAN IS NULL OR TINH_KS_CHUAN IS NULL
+           CASE WHEN (TRIM(MA_TINH) IS NOT NULL AND TINH_CHUAN    IS NULL)
+                  OR (TRIM(MA_TINH_LH) IS NOT NULL AND TINH_LH_CHUAN IS NULL)
+                  OR (TRIM(MA_TINH_KS) IS NOT NULL AND TINH_KS_CHUAN IS NULL)
                 THEN 'TINH_KHONG_MAP;' END
-        || CASE WHEN NM1 IS NULL OR NM2 IS NULL OR NM3 IS NULL       THEN 'XA_KHONG_MAP;' END
+        || CASE WHEN (TRIM(MA_XA) IS NOT NULL AND NM1 IS NULL)
+                  OR (TRIM(MA_XA_LH) IS NOT NULL AND NM2 IS NULL)
+                  OR (TRIM(MA_XA_KS) IS NOT NULL AND NM3 IS NULL)
+                THEN 'XA_KHONG_MAP;' END
         || CASE WHEN 'MO_HO' IN (NM1, NM2, NM3)                      THEN 'XA_MO_HO;' END
         || CASE WHEN LECH = 1                                        THEN 'TINH_LECH_XA;' END
-        || CASE WHEN NS_CHUAN  IS NULL                               THEN 'NGAY_SINH_LOI;' END
-        || CASE WHEN SDT_CHUAN IS NULL                               THEN 'SDT_LOI;' END
+        || CASE WHEN NS IS NOT NULL AND NS_CHUAN IS NULL             THEN 'NGAY_SINH_LOI;' END
+        || CASE WHEN SDT IS NOT NULL AND SDT_CHUAN IS NULL           THEN 'SDT_LOI;' END
         || CASE WHEN SDD_CHUAN IS NULL                               THEN 'KHONG_SO_DINH_DANH;' END
-        || CASE WHEN QT_MA     IS NULL                               THEN 'QUOC_TICH_KHONG_MAP;' END
-        || CASE WHEN DT_MA     IS NULL                               THEN 'DAN_TOC_KHONG_MAP;' END
+        || CASE WHEN QUOC_TICH IS NOT NULL AND QT_MA IS NULL         THEN 'QUOC_TICH_KHONG_MAP;' END
+        || CASE WHEN DM_DAN_TOC_ID IS NOT NULL AND DT_MA IS NULL     THEN 'DAN_TOC_KHONG_MAP;' END
        , ';') AS DQ_FLAGS
-FROM   b2;
+FROM   b3;
 
 SHOW ERRORS VIEW DHUB.V_C360_CHUAN_HOA
 
