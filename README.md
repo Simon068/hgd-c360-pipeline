@@ -117,7 +117,7 @@ docker compose -f docker/docker-compose.yml --profile bi --profile api up -d --b
 | [Batch 02](docs/Bao_cao_kiem_thu_batch_02.md) | 1 triệu công dân | Đối soát đạt |
 | [Batch 03](docs/Bao_cao_kiem_thu_batch_03.md) | 3 triệu công dân | Đối soát đạt; các vấn đề về tài nguyên và tốc độ ghi ở mục Tồn tại của báo cáo |
 
-Ở 3 triệu công dân, container Airflow cần 5 GB RAM thay vì 3 GB mặc định. Oracle Free giới hạn 12 GB dữ liệu.
+Container Airflow được dùng tối đa 5 GB RAM, cần khi Full Load từ 3 triệu công dân trở lên. Oracle Free giới hạn 12 GB dữ liệu.
 
 ## Tài liệu
 

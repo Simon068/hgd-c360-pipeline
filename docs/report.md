@@ -26,7 +26,6 @@ Có cảnh báo nên ít nguy hiểm hơn, nhưng làm tỷ lệ lỗi cao hơn 
 | CDC | Container Kafka bị xóa, hoặc CDC dừng quá lâu | Mất thay đổi, phải chạy lại DAG `c360_khoi_tao` |
 | CDC | Vùng lưu archive log (FRA, 80 GB) đầy | Oracle dừng ghi, nguồn không ghi được. Image không có RMAN nên archive log cộng dồn qua các lần chạy; sau Batch 02 dùng 6,17 GB |
 | CDC | Redo log quay vòng nhanh hơn Debezium đọc (gặp ở Batch 03) | Source dừng vì `ORA-01368`, không có cảnh báo; nguồn thay đổi trong lúc đó có thể bị mất |
-| Full Load | Chạy 3 triệu dòng với Airflow 3 GB (gặp ở Batch 03) | Spark bị kill vì hết RAM; cần 5 GB |
 | Near Real-time | Đẩy vài chục nghìn thay đổi liên tục | Job chạy mỗi phút, nên thay đổi đến sau phải chờ lượt kế tiếp. Batch 03 đo lại: 50.000 người mới lên đủ C360 sau khoảng 2 phút, sát mốc 1–2 phút của Đề mục 5 |
 | Danh mục | Tỉnh, xã thay đổi trong ngày | C360 dùng mã cũ đến lần nạp danh mục 00:30 hôm sau (DAG `c360_danh_muc`) |
 | C360 | Chạy tay `jobs.full_load` mà quên chạy `C360_FULL_LOAD` | C360 giữ kết quả cũ (`TRUNCATE` không kích hoạt trigger). Chạy qua DAG `c360_khoi_tao` thì DAG tự nạp |
@@ -49,6 +48,8 @@ Chưa có cảnh báo gửi đi (email, chat): đối soát lệch hoặc DAG l�
 - `TYPEID` viết thường hoặc thừa khoảng trắng được nhận ra là mã giảm (30/12).
 - Một hồ sơ hỏng làm hỏng cả lần Full Load C360: nay bỏ qua hồ sơ đó, chuyển sang `C360_QUEUE_LOI` (30/12).
 - API 4 không báo người đã rời C360: nay trả `THAO_TAC = D` (30/12).
+- Spark bị kill vì hết RAM khi container Airflow giới hạn 3 GB (gặp ở Batch 03): nay đặt 5 GB (31/12).
+- Đối soát chạy chồng lúc C360 đang nạp lại báo `LECH` giả, DAG khởi tạo báo lỗi khi DAG danh mục đang chạy: nay các DAG đợi nhau (31/12).
 - Dashboard quá 60 giây ở 3 triệu dòng (gặp ở Batch 03): view BI nay đọc bảng tổng hợp; ở 7,9 triệu công dân biểu đồ chậm nhất 3,1 giây (30/12).
 - Source dừng khi nguồn chưa có thay đổi nào từ lúc tạo connector: bật lại thì mất mọi thay đổi trong lúc dừng, vẫn báo `RUNNING`. Đã thêm `heartbeat.interval.ms` và cho bước khởi tạo chờ snapshot xong hẳn (29/12).
 - Đối soát chỉ so số lượng: đã thêm so nội dung từng dòng Nguồn ↔ Mirror và Mirror ↔ C360 (29/12).

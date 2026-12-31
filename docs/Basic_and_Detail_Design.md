@@ -47,7 +47,7 @@ Cập nhật 28/12 (thêm bảng kết quả đối soát và đường cảnh b
 | Đối soát | PL/SQL `RECON_CHAY` | Airflow chạy 01:00 hằng ngày |
 | BI | Apache Superset 6.1 | Profile `bi`, user chỉ đọc `BI_RO` |
 | API | FastAPI + uvicorn + `oracledb` | Profile `api`, 256 MB, cổng 8000 |
-| Điều phối | Airflow 3.4.1 + JRE 17 | Profile `airflow`, LocalExecutor, 3 GB |
+| Điều phối | Airflow 3.4.1 + JRE 17 | Profile `airflow`, LocalExecutor, 5 GB |
 | Hạ tầng | Docker Compose | Kafka, Connect, Superset giới hạn 1,5 GB mỗi container |
 
 ## 1.4 Cấu trúc thư mục
@@ -322,7 +322,7 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 ## Bước 8. Điều phối — `airflow/dags/` (xong 24/12)
 Đề tuần 4: đưa các job lên Airflow DAG, cấu hình lịch chạy, tham số, retry.
 
-- **Triển khai:** container `airflow standalone` (LocalExecutor, metadata SQLite), giao diện `127.0.0.1:8080`. Image Airflow 3.4.1 + JRE 17 để chạy Spark. Mount chỉ đọc `dags/`, `generator/`, `jobs/`, `docker/connect/`, `ojdbc11.jar`: DAG gọi lại đúng code đã viết. Kết nối truyền bằng biến môi trường, không mount `docker/.env`. `PARALLELISM = 4` (30/12): mặc định LocalExecutor mở sẵn 32 tiến trình, chiếm khoảng 1,65 GB lúc rảnh, Spark 8 luồng chạy thêm vào thì vượt 3 GB và bị dừng; còn 4 tiến trình thì lúc rảnh 959 MB.
+- **Triển khai:** container `airflow standalone` (LocalExecutor, metadata SQLite), giao diện `127.0.0.1:8080`. Image Airflow 3.4.1 + JRE 17 để chạy Spark. Mount chỉ đọc `dags/`, `generator/`, `jobs/`, `docker/connect/`, `ojdbc11.jar`: DAG gọi lại đúng code đã viết. Kết nối truyền bằng biến môi trường, không mount `docker/.env`. `PARALLELISM = 4` (30/12): mặc định LocalExecutor mở sẵn 32 tiến trình, chiếm khoảng 1,65 GB lúc rảnh, Spark 8 luồng chạy thêm vào thì vượt 3 GB và bị dừng; còn 4 tiến trình thì lúc rảnh 959 MB. Giới hạn RAM 5 GB (31/12, trước là 3 GB): ở 7,9 triệu công dân, Airflow lúc rảnh 1,2 GB, Spark cao nhất 2,2 GB.
 - Cả 3 DAG: `catchup = False`, `max_active_runs = 1`, giờ Việt Nam; task dùng chung ở `_c360.py`.
 
 | DAG | Lịch | Tham số | Retry | Task |
@@ -333,9 +333,9 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 
 - **`c360_khoi_tao`:** `source_doc_lai` dừng Source, đưa Sink tới cuối topic (sự kiện cũ không đè lên Mirror sau Full Load), xóa vị trí đọc của Source, bật lại và trả SCN S qua XCom; `full_load` chạy `jobs.full_load --min-scn S`; `bat_sink` kiểm trigger Queue đang bật rồi mới bật Sink.
 - **`c360_danh_muc`:** `luong_binh_thuong` dừng ngay nếu job Near Real-time, Sink hoặc trigger chưa bình thường (DAG khởi tạo đang dở). `danh_muc_doi` so SHA-256 của Map + dân tộc + quốc tịch với lần nạp trước (Variable `c360_dau_van_tay_danh_muc`); không đổi thì bỏ qua `nap_c360`, vì nạp lại đổi `SYNC_DATE` cả bảng (API 4 trả cả bảng) và làm C360 trống lúc nạp. `bat_near_real_time` vẫn chạy (`none_failed`). Chạy 00:30 vì hiệu lực địa bàn và ngày sinh đổi theo ngày.
-- **`c360_doi_soat`:** gọi `RECON_CHAY`, lấy `RUN_ID` bằng `CURRVAL` (không dùng `MAX(ID)`); khác `DAT` thì task lỗi và thử lại sau 5 phút: lệch do trễ sẽ tự hết, lệch thật vẫn lỗi. Chạy 01:00 để kiểm kết quả của `c360_danh_muc`.
+- **`c360_doi_soat`:** đợi khởi tạo / danh mục xong, gọi `RECON_CHAY`, lấy `RUN_ID` bằng `CURRVAL` (không dùng `MAX(ID)`); khác `DAT` thì task lỗi và thử lại sau 5 phút: lệch do trễ sẽ tự hết, lệch thật vẫn lỗi. Chạy 01:00 để kiểm kết quả của `c360_danh_muc`.
 - **Môi trường mới:** Airflow chạy ngay lượt theo lịch gần nhất khi vừa thấy DAG, dù `catchup = False`. `da_khoi_tao` đọc `C360_SYNC_LOG`: chưa có lần `FULL_LOAD` nào `OK` thì bỏ qua mọi task sau (`skipped`, không báo lỗi). Đã nạp rồi thì luôn chạy, Mirror hay C360 trống vẫn báo lỗi. Connector vừa tạo chưa có trạng thái (Kafka Connect trả 404) thì `cdc_connectors.stop()` chờ tiếp, tối đa 180 giây.
-- **Thiết kế chung:** `khong_chay_chong` chặn khởi tạo và danh mục chạy chồng (cùng nạp Mirror, cùng tắt bật job). Task nào cũng kiểm điều kiện trước khi làm (Sink dừng, job tắt, trigger bật) nên retry an toàn. Script 1 / Script 2 là công cụ kiểm thử, chạy tay.
+- **Thiết kế chung:** ba DAG không chạy chồng nhau (sửa 31/12). Khởi tạo và danh mục cùng nạp Mirror, cùng tắt bật job; đối soát lúc C360 đang nạp lại thì báo `LECH` giả. Khởi tạo đợi danh mục, đối soát đợi cả hai (tối đa 90 phút); danh mục gặp khởi tạo thì bỏ qua lượt đó vì khởi tạo đã gồm việc của nó. Chỉ đợi một chiều nên không có hai DAG đợi lẫn nhau. Các bước dừng Source / Sink, Full Load, bật Sink kiểm điều kiện trước khi làm (Sink dừng, job tắt, trigger bật) nên retry an toàn. Script 1 / Script 2 là công cụ kiểm thử, chạy tay.
 - **Vận hành:** Trigger trên giao diện hoặc `airflow dags trigger <dag>`; lỗi thì sửa rồi Clear từ task lỗi. Không dùng `airflow tasks test` / `dags test`: lệnh này tạo run tạm, scheduler chạy luôn các task phía trước (dừng connector, tắt Near Real-time).
 
 ---
