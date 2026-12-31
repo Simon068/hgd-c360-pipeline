@@ -15,6 +15,11 @@
     "table.include.list": "VSS.VSS_HO_GD_NHANKHAU",
     "column.include.list": "VSS.VSS_HO_GD_NHANKHAU.(MA_CD|MA_HO_GD|HO_TEN|GIOI_TINH|NGAY_SINH|SO_CMTND|PHONE_NUMBER|MA_TINH|MA_XA|QUOC_TICH|IS_ALIVE|CREATED_DATE|MODIFY_DATE|TYPEID|MA_TINH_KS|MA_XA_KS|ID|MA_CD_OLD|TRANG_THAI_DUYET|DM_DAN_TOC_ID|MA_TINH_LH|MA_XA_LH|SO_CCCD)",
     "message.key.columns": "VSS.VSS_HO_GD_NHANKHAU:MA_CD,MA_HO_GD",
+    "skip.messages.without.change": "true",
+    "converters": "ho_trong",
+    "ho_trong.type": "hgd.ThayGiaTriTrong",
+    "ho_trong.cot": "MA_HO_GD",
+    "ho_trong.gia_tri": "-",
 
     "snapshot.mode": "no_data",
     "internal.log.mining.transaction.snapshot.boundary.mode": "all",

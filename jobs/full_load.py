@@ -42,6 +42,9 @@ TABLES = [
 MAIN_MIRROR = "MIR_VSS_HO_GD_NHANKHAU"
 MAIN_INDEX = "UX_MIR_NHANKHAU_CD_HO"
 QUEUE_TRIGGER = "TRG_MIR_NHANKHAU_QUEUE"
+# Cột trong khóa mà nguồn cho để trống: Mirror ghi giá trị thay, cùng giá trị với "ho_trong.gia_tri" trong
+# docker/connect/vss-source.json (lý do: docker/connect/ThayGiaTriTrong.java). View 04 đổi lại thành trống.
+GIA_TRI_THAY = {"MA_HO_GD": "-"}
 
 
 def parse_args():
@@ -161,7 +164,8 @@ def load_table(spark, src_conn, dst_conn, source, target, split_col, scn, args):
     schema = custom_schema(src_conn, source, columns)
     if schema:
         props["customSchema"] = schema
-    snapshot = f"(SELECT {', '.join(columns)} FROM {source} AS OF SCN {scn}) t"
+    cot = [f"NVL({c}, '{GIA_TRI_THAY[c]}') AS {c}" if c in GIA_TRI_THAY else c for c in columns]
+    snapshot = f"(SELECT {', '.join(cot)} FROM {source} AS OF SCN {scn}) t"
     predicates = ma_cd_predicates(args.num_partitions) if split_col else None
     df = spark.read.jdbc(jdbc_url(), snapshot, predicates=predicates, properties=props)
     df.write.jdbc(jdbc_url(), target, mode="append",

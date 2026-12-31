@@ -22,7 +22,8 @@ b1 AS (
     SELECT v.MA_CD, v.MA_CD_OLD, v.MA_HO_GD, v.ID, v.GIOI_TINH, v.IS_ALIVE,
            v.NGAY_SINH, v.SO_CMTND, v.DM_DAN_TOC_ID,
            v.MA_TINH, v.MA_XA, v.MA_TINH_LH, v.MA_XA_LH, v.MA_TINH_KS, v.MA_XA_KS,
-           TRIM(v.QUOC_TICH)                                 AS QUOC_TICH,
+           -- danh mục lưu mã chữ hoa, nguồn có thể ghi 'vn'
+           UPPER(TRIM(v.QUOC_TICH))                          AS QUOC_TICH,
            -- giấy tờ, SĐT: bỏ dấu cách, chấm, gạch, dấu +; giữ chữ cái để giá trị có chữ vẫn bị coi là sai
            REGEXP_REPLACE(v.SO_CCCD,  '[^[:alnum:]]', '')    AS CCCD,
            REGEXP_REPLACE(v.SO_CMTND, '[^[:alnum:]]', '')    AS CMTND,

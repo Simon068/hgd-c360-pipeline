@@ -127,7 +127,7 @@ columns:
   advanced_data_type: null
   groupby: true
   filterable: true
-  expression: CASE CO_LOI WHEN 'SACH_HOAN_TOAN' THEN 'Không mắc lỗi nào' WHEN 'CO_IT_NHAT_1_LOI' THEN 'Có ít nhất 1 lỗi' WHEN 'TINH_KHONG_MAP' THEN 'Không xác định được tỉnh' WHEN 'XA_KHONG_MAP' THEN 'Mã xã không có trong danh mục' WHEN 'XA_MO_HO' THEN 'Xã cũ tách về nhiều xã mới' WHEN 'TINH_LECH_XA' THEN 'Tỉnh khai báo khác tỉnh của xã' WHEN 'NGAY_SINH_LOI' THEN 'Ngày sinh sai hoặc trống' WHEN 'SDT_LOI' THEN 'Số điện thoại sai hoặc trống' WHEN 'KHONG_SO_DINH_DANH' THEN 'Không có số định danh 12 số' WHEN 'QUOC_TICH_KHONG_MAP' THEN 'Quốc tịch không có trong danh mục' WHEN 'DAN_TOC_KHONG_MAP' THEN 'Dân tộc không có trong danh mục' ELSE 'Lỗi khác' END
+  expression: CASE CO_LOI WHEN 'SACH_HOAN_TOAN' THEN 'Không mắc lỗi nào' WHEN 'CO_IT_NHAT_1_LOI' THEN 'Có ít nhất 1 lỗi' WHEN 'TINH_KHONG_MAP' THEN 'Không xác định được tỉnh' WHEN 'XA_KHONG_MAP' THEN 'Mã xã không có trong danh mục' WHEN 'XA_MO_HO' THEN 'Xã cũ tách về nhiều xã mới' WHEN 'TINH_LECH_XA' THEN 'Tỉnh khai báo khác tỉnh của xã' WHEN 'NGAY_SINH_LOI' THEN 'Ngày sinh sai' WHEN 'SDT_LOI' THEN 'Số điện thoại sai' WHEN 'KHONG_SO_DINH_DANH' THEN 'Không có số định danh 12 số' WHEN 'QUOC_TICH_KHONG_MAP' THEN 'Quốc tịch không có trong danh mục' WHEN 'DAN_TOC_KHONG_MAP' THEN 'Dân tộc không có trong danh mục' ELSE 'Lỗi khác' END
   description: null
   python_date_format: null
   datetime_format: null

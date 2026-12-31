@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 import requests
-from confluent_kafka import Consumer, TopicPartition
+from confluent_kafka import Consumer, KafkaError, TopicPartition
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,12 +38,16 @@ def _spec(name):
     return json.loads((CONF_DIR / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def apply(name):
-    """PUT /connectors/<ten>/config: chưa có thì tạo, có rồi thì cập nhật."""
+def put_config(name):
+    """PUT /connectors/<ten>/config: chưa có thì tạo, có rồi thì cập nhật. Connector đang dừng vẫn dừng."""
     spec = _spec(name)
     r = _check(requests.put(f"{URL}/connectors/{spec['name']}/config", json=spec["config"], timeout=60))
     print(f"{spec['name']}: {'tao moi' if r.status_code == 201 else 'cap nhat'}")
-    return wait_running(spec["name"])
+
+
+def apply(name):
+    put_config(name)
+    return wait_running(name)
 
 
 def exists(name):
@@ -55,12 +59,17 @@ def exists(name):
 
 
 def state(name):
-    """Trạng thái connector. 404 (chưa tạo, hoặc vừa tạo mà Kafka Connect chưa ghi trạng thái)
+    """Trạng thái connector, chỉ trả RUNNING khi mọi task cũng RUNNING: task hỏng thì dữ liệu đã đứng dù
+    connector vẫn báo RUNNING. 404 (chưa tạo, hoặc vừa tạo mà Kafka Connect chưa ghi trạng thái)
     trả về CHUA_CO_TRANG_THAI để nơi gọi tự quyết định chờ tiếp hay dừng."""
     r = requests.get(f"{URL}/connectors/{name}/status", timeout=30)
     if r.status_code == 404:
         return "CHUA_CO_TRANG_THAI"
-    return _check(r).json()["connector"]["state"]
+    st = _check(r).json()
+    tasks = sorted({t["state"] for t in st["tasks"]})
+    if st["connector"]["state"] == "RUNNING" and tasks != ["RUNNING"]:
+        return f"RUNNING nhung task {'/'.join(tasks) or 'chua co'}"
+    return st["connector"]["state"]
 
 
 def stop(name, timeout=180):
@@ -94,26 +103,42 @@ def reset_offsets(name):
     return True
 
 
-def skip_to_end(name):
+def _cuoi_topic(c, topics):
+    offsets = []
+    for topic in topics:
+        meta = c.list_topics(topic, timeout=30).topics[topic]
+        if meta.error:
+            if meta.error.code() == KafkaError.UNKNOWN_TOPIC_OR_PART:
+                continue    # môi trường mới, Source chưa gửi sự kiện nào
+            raise RuntimeError(f"{topic}: khong doc duoc vi tri cuoi topic ({meta.error})")
+        for p in meta.partitions:
+            end = c.get_watermark_offsets(TopicPartition(topic, p), timeout=30)[1]
+            offsets.append({"partition": {"kafka_topic": topic, "kafka_partition": p},
+                            "offset": {"kafka_offset": end}})
+    return offsets
+
+
+def skip_to_end(name, dung_yen=10, timeout=300):
     """Đưa vị trí đọc của Sink (đang dừng) tới cuối topic.
 
     Gọi sau khi Source đã dừng: mọi sự kiện trong topic lúc này xảy ra trước SCN S của lần
     Source đọc lại, bản chụp Full Load (X >= S) đã chứa kết quả của chúng. Nếu để Sink đọc
     tiếp, các sự kiện cũ này sẽ ghi đè lên Mirror vừa Full Load.
+
+    Kafka Connect báo STOPPED khi Source còn đang gửi nốt (chỉ đợi task 5 giây rồi bỏ mặc): lấy vị trí
+    khi topic không dài thêm trong dung_yen giây.
     """
     topics = _spec(name)["config"]["topics"].split(",")
     c = Consumer({"bootstrap.servers": os.environ["KAFKA_BOOTSTRAP"], "group.id": "hgd-cdc-connectors",
                   "enable.auto.commit": False})
     try:
-        offsets = []
-        for topic in topics:
-            meta = c.list_topics(topic, timeout=30).topics[topic]
-            if meta.error:
-                continue
-            for p in meta.partitions:
-                end = c.get_watermark_offsets(TopicPartition(topic, p), timeout=30)[1]
-                offsets.append({"partition": {"kafka_topic": topic, "kafka_partition": p},
-                                "offset": {"kafka_offset": end}})
+        deadline = time.time() + timeout
+        truoc, offsets = None, _cuoi_topic(c, topics)
+        while offsets != truoc:
+            if time.time() > deadline:
+                raise RuntimeError(f"{name}: topic van dai them sau {timeout}s, Source chua dung han")
+            time.sleep(dung_yen)
+            truoc, offsets = offsets, _cuoi_topic(c, topics)
     finally:
         c.close()
     if offsets:

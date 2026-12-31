@@ -17,7 +17,8 @@
 --      Near Real-time có thể ghi vài dòng trước khi lần này khóa được Sync Control.
 --      Hồ sơ hỏng không làm hỏng cả lần nạp: LOG ERRORS bỏ qua, chuyển sang C360_QUEUE_LOI (đối soát báo LECH).
 --      Quá 1000 hồ sơ hỏng thì là lỗi chung, dừng và báo lỗi.
---   5. Tính lại bảng tổng hợp, bỏ khỏi C360_DA_XOA những người có trên C360, gỡ cờ, COMMIT.
+--   5. Tính lại bảng tổng hợp, ghi vào C360_DA_XOA người rời Mirror giữa bước 3 và lúc bước 4 đọc Mirror,
+--      bỏ khỏi C360_DA_XOA những người có trên C360, gỡ cờ, COMMIT.
 --      Phải COMMIT ở bước 4 trước: Oracle không cho đọc bảng vừa INSERT APPEND trong cùng transaction (ORA-12838).
 --      Cờ vẫn = 1 giữa 2 lần COMMIT nên Near Real-time chưa chạy.
 --
@@ -143,6 +144,15 @@ BEGIN
     SET    TAM_DUNG = 0, CAP_NHAT_LUC = SYSDATE, NGAY_TINH = TRUNC(CAST(v_bat_dau AS DATE))
     WHERE  ID = 1;
     DHUB.C360_TONG_HOP_LAI;
+    -- Người bị xóa sau bước 3 mà trước lúc bước 4 đọc Mirror: không có trên bản nạp, Near Real-time cũng không
+    -- thấy trên C360 nên không ghi. Dòng Queue của lần xóa đó chắc chắn còn, lấy từ đây. Trong đó có thể có
+    -- người chưa từng lên C360 (vừa thêm đã bị loại): API 4 báo 'D' cho mã lạ, bên nhận không có gì để xóa.
+    INSERT INTO DHUB.C360_DA_XOA (MA_CD, SYNC_DATE)
+    SELECT q.MA_CD, SYSDATE
+    FROM  (SELECT DISTINCT MA_CD FROM DHUB.C360_QUEUE) q
+    WHERE  NOT EXISTS (SELECT 1 FROM DHUB.C360_THONG_TIN_CA_NHAN c WHERE c.MA_CD = q.MA_CD)
+    AND    NOT EXISTS (SELECT 1 FROM DHUB.C360_DA_XOA d WHERE d.MA_CD = q.MA_CD)
+    AND    NOT EXISTS (SELECT /*+ NO_UNNEST */ 1 FROM DHUB.V_C360_NHANKHAU_HOP_LE v WHERE v.MA_CD = q.MA_CD);
     DELETE FROM DHUB.C360_DA_XOA d
     WHERE  EXISTS (SELECT 1 FROM DHUB.C360_THONG_TIN_CA_NHAN c WHERE c.MA_CD = d.MA_CD)
     OR     EXISTS (SELECT 1 FROM DHUB.C360_QUEUE_LOI l WHERE l.MA_CD = d.MA_CD);

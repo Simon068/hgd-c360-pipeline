@@ -24,9 +24,9 @@ Có cảnh báo nên ít nguy hiểm hơn, nhưng làm tỷ lệ lỗi cao hơn 
 |---|---|---|
 | CDC | Kafka hoặc Connect dừng | Mirror và C360 đứng yên, vẫn trả dữ liệu cũ, không báo lỗi; đối soát (`DO_TRE_GIAY`) chỉ phát hiện khi chạy, theo lịch là 01:00 hằng ngày |
 | CDC | Container Kafka bị xóa, hoặc CDC dừng quá lâu | Mất thay đổi, phải chạy lại DAG `c360_khoi_tao` |
-| CDC | Vùng lưu archive log (FRA, 80 GB) đầy | Oracle dừng ghi, nguồn không ghi được. Image không có RMAN nên archive log cộng dồn qua các lần chạy; sau Batch 02 dùng 6,17 GB |
+| CDC | Vùng lưu archive log (FRA, 80 GB) đầy | Oracle dừng ghi, nguồn không ghi được. Image không có RMAN nên archive log cộng dồn qua các lần chạy; mỗi lượt dựng lại ở 7,9 triệu công dân sinh khoảng 10 GB |
+| CDC | Xóa archive log rồi cho Debezium đọc lại từ đầu (gặp ngày 31/12) | `c360_khoi_tao` hỏng ở `source_doc_lai`, Mirror không được nạp. Xóa xong phải chuyển redo log đủ 6 lần |
 | CDC | Redo log quay vòng nhanh hơn Debezium đọc (gặp ở Batch 03) | Source dừng vì `ORA-01368`, không có cảnh báo; nguồn thay đổi trong lúc đó có thể bị mất |
-| Full Load | Chạy 3 triệu dòng với Airflow 3 GB (gặp ở Batch 03) | Spark bị kill vì hết RAM; cần 5 GB |
 | Near Real-time | Đẩy vài chục nghìn thay đổi liên tục | Job chạy mỗi phút, nên thay đổi đến sau phải chờ lượt kế tiếp. Batch 03 đo lại: 50.000 người mới lên đủ C360 sau khoảng 2 phút, sát mốc 1–2 phút của Đề mục 5 |
 | Danh mục | Tỉnh, xã thay đổi trong ngày | C360 dùng mã cũ đến lần nạp danh mục 00:30 hôm sau (DAG `c360_danh_muc`) |
 | C360 | Chạy tay `jobs.full_load` mà quên chạy `C360_FULL_LOAD` | C360 giữ kết quả cũ (`TRUNCATE` không kích hoạt trigger). Chạy qua DAG `c360_khoi_tao` thì DAG tự nạp |
@@ -40,7 +40,7 @@ Chưa có cảnh báo gửi đi (email, chat): đối soát lệch hoặc DAG l�
 - Dữ liệu, quy tắc và bài kiểm tra đều dựa trên cùng một cách hiểu đề. Khớp nhau chứng minh code làm đúng cách hiểu đó, chưa chứng minh đúng với dữ liệu thật.
 - Lỗi được rải đều khi sinh dữ liệu, nên tỷ lệ lỗi giữa các tỉnh gần bằng nhau. Dữ liệu thật sẽ khác.
 - Chưa có người nào có hai dòng trùng ngày sửa, nên quy tắc phân định ca này chưa được thử.
-- Quy mô đã thử lớn nhất là 7,9 triệu công dân (Batch 04), với Mirror bản 111 cột. Quy mô PROD khoảng 138 triệu dòng chưa thử được, vì Oracle Free giới hạn 12 GB dữ liệu.
+- Quy mô đã thử lớn nhất là 7,9 triệu công dân (Batch 04 với Mirror 111 cột, Batch 05 với Mirror 23 cột). Quy mô PROD khoảng 138 triệu dòng chưa thử được, vì Oracle Free giới hạn 12 GB dữ liệu.
 
 ## 5. Đã xử lý từ bản 21/12
 - CCCD và SĐT toàn số 0, CCCD 12 số giống nhau: CCCD phải đúng cấu trúc (3 số đầu khác `000`, số thứ 4 từ 0 đến 3), SĐT phải đúng đầu số; sai thì gắn cờ (30/12).
@@ -49,6 +49,8 @@ Chưa có cảnh báo gửi đi (email, chat): đối soát lệch hoặc DAG l�
 - `TYPEID` viết thường hoặc thừa khoảng trắng được nhận ra là mã giảm (30/12).
 - Một hồ sơ hỏng làm hỏng cả lần Full Load C360: nay bỏ qua hồ sơ đó, chuyển sang `C360_QUEUE_LOI` (30/12).
 - API 4 không báo người đã rời C360: nay trả `THAO_TAC = D` (30/12).
+- Spark bị kill vì hết RAM khi container Airflow giới hạn 3 GB (gặp ở Batch 03): nay đặt 8 GB (31/12).
+- Đối soát chạy chồng lúc C360 đang nạp lại báo `LECH` giả, DAG khởi tạo báo lỗi khi DAG danh mục đang chạy: nay các DAG đợi nhau (31/12).
 - Dashboard quá 60 giây ở 3 triệu dòng (gặp ở Batch 03): view BI nay đọc bảng tổng hợp; ở 7,9 triệu công dân biểu đồ chậm nhất 3,1 giây (30/12).
 - Source dừng khi nguồn chưa có thay đổi nào từ lúc tạo connector: bật lại thì mất mọi thay đổi trong lúc dừng, vẫn báo `RUNNING`. Đã thêm `heartbeat.interval.ms` và cho bước khởi tạo chờ snapshot xong hẳn (29/12).
 - Đối soát chỉ so số lượng: đã thêm so nội dung từng dòng Nguồn ↔ Mirror và Mirror ↔ C360 (29/12).

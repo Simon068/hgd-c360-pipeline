@@ -1,5 +1,5 @@
 slice_name: So sánh tỷ lệ công dân có lỗi giữa các tỉnh
-description: Tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh; tỉnh nhiều dữ liệu bẩn nhất ở trên cùng. Chưa xác định luôn 100% vì không xác định được tỉnh cũng là 1 lỗi.
+description: Tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh; tỉnh nhiều dữ liệu bẩn nhất ở trên cùng. Chưa xác định gồm người để trống địa chỉ và người có mã tỉnh, mã xã không tra được, nên tỷ lệ lỗi rất cao.
 certified_by: null
 certification_details: null
 viz_type: echarts_timeseries_bar

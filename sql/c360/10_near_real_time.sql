@@ -25,6 +25,7 @@ CREATE OR REPLACE PROCEDURE DHUB.C360_NEAR_REAL_TIME (p_co_lo IN NUMBER DEFAULT 
     v_cut       NUMBER;
     v_tam_dung  NUMBER;
     v_ma_cd     SYS.ODCIVARCHAR2LIST;
+    v_ma_xoa    SYS.ODCIVARCHAR2LIST;
     v_bat_dau   TIMESTAMP;
     v_so_khoa   NUMBER;
     v_so_merge  NUMBER;
@@ -65,16 +66,18 @@ BEGIN
             SELECT DISTINCT COLUMN_VALUE FROM TABLE(v_ma_cd);
             v_so_khoa := SQL%ROWCOUNT;
 
-            -- ô tổng hợp của từng người trước khi đổi
+            -- Ô tổng hợp của từng người trước khi đổi. Hint ở các câu của lô để luôn tìm theo từng MA_CD qua
+            -- khóa chính (USE_NL chưa đủ, phải có INDEX), không phụ thuộc thống kê của C360: Oracle chọn quét cả bảng thì mỗi lô chậm theo số người.
             INSERT INTO DHUB.C360_TH_BATCH
-            SELECT k.MA_TINH, k.MA_XA, k.NHOM_TUOI, k.GIOI_TINH, k.TINH_TRANG_SONG, k.LOAI_GIAY_TO, k.DQ_FLAGS, -1
+            SELECT /*+ LEADING(b) USE_NL(k) NO_MERGE(k) PUSH_PRED(k) INDEX(k.c PK_C360_THONG_TIN_CA_NHAN) */
+                   k.MA_TINH, k.MA_XA, k.NHOM_TUOI, k.GIOI_TINH, k.TINH_TRANG_SONG, k.LOAI_GIAY_TO, k.DQ_FLAGS, -1
             FROM   DHUB.C360_QUEUE_BATCH b
             JOIN   DHUB.V_C360_TH_KHOA k ON k.MA_CD = b.MA_CD;
 
             -- Hint ép hỏi view theo từng MA_CD của lô (đi index của Mirror). Không có hint thì Oracle quét cả
             -- Mirror: bộ lọc của view 04 dùng NVL / UPPER / TRIM nên nó đoán chỉ còn vài dòng, tưởng quét là rẻ.
             -- CROSS APPLY hay "WHERE MA_CD IN (SELECT ...)" đều không tránh được.
-            MERGE INTO DHUB.C360_THONG_TIN_CA_NHAN c
+            MERGE /*+ LEADING(s) USE_NL(c) INDEX(c PK_C360_THONG_TIN_CA_NHAN) */ INTO DHUB.C360_THONG_TIN_CA_NHAN c
             USING (
                 SELECT /*+ LEADING(b) USE_NL(v) NO_MERGE(v) PUSH_PRED(v) */ v.*
                 FROM   DHUB.C360_QUEUE_BATCH b
@@ -122,22 +125,27 @@ BEGIN
             -- Đi từ lô rồi hỏi C360 và view theo từng MA_CD. Viết "C360 WHERE MA_CD IN (...)" thì mỗi lô quét
             -- cả bảng C360: 7,7 triệu người mất hơn 60 giây một lô.
             DELETE FROM DHUB.C360_DA_XOA
-            WHERE  MA_CD IN (SELECT b.MA_CD FROM DHUB.C360_QUEUE_BATCH b
+            WHERE  MA_CD IN (SELECT /*+ LEADING(b) USE_NL(c) INDEX(c PK_C360_THONG_TIN_CA_NHAN) */ b.MA_CD
+                             FROM   DHUB.C360_QUEUE_BATCH b
                              JOIN DHUB.C360_THONG_TIN_CA_NHAN c ON c.MA_CD = b.MA_CD);
             INSERT INTO DHUB.C360_DA_XOA (MA_CD, ID, SYNC_DATE)
-            SELECT /*+ LEADING(b) USE_NL(c) */ c.MA_CD, c.ID, SYSDATE
+            SELECT /*+ LEADING(b) USE_NL(c) INDEX(c PK_C360_THONG_TIN_CA_NHAN) */ c.MA_CD, c.ID, SYSDATE
             FROM   DHUB.C360_QUEUE_BATCH b
             JOIN   DHUB.C360_THONG_TIN_CA_NHAN c ON c.MA_CD = b.MA_CD
             WHERE  NOT EXISTS (SELECT /*+ NO_UNNEST */ 1 FROM DHUB.V_C360_NHANKHAU_HOP_LE v
                                WHERE v.MA_CD = b.MA_CD);
-            DELETE FROM DHUB.C360_THONG_TIN_CA_NHAN
-            WHERE  MA_CD IN (SELECT b.MA_CD FROM DHUB.C360_QUEUE_BATCH b
-                             JOIN DHUB.C360_DA_XOA d ON d.MA_CD = b.MA_CD);
+            -- lấy danh sách ra trước rồi xóa từng mã: DELETE ... IN (SELECT ...) để Oracle tự chọn đi index hay không
+            SELECT b.MA_CD BULK COLLECT INTO v_ma_xoa
+            FROM   DHUB.C360_QUEUE_BATCH b
+            JOIN   DHUB.C360_DA_XOA d ON d.MA_CD = b.MA_CD;
+            FORALL i IN 1 .. v_ma_xoa.COUNT
+                DELETE /*+ INDEX(c PK_C360_THONG_TIN_CA_NHAN) */ FROM DHUB.C360_THONG_TIN_CA_NHAN c WHERE c.MA_CD = v_ma_xoa(i);
             v_so_delete := SQL%ROWCOUNT;
 
             -- cộng ô mới, rồi áp phần chênh vào 2 bảng tổng hợp; ô về 0 thì bỏ
             INSERT INTO DHUB.C360_TH_BATCH
-            SELECT k.MA_TINH, k.MA_XA, k.NHOM_TUOI, k.GIOI_TINH, k.TINH_TRANG_SONG, k.LOAI_GIAY_TO, k.DQ_FLAGS, 1
+            SELECT /*+ LEADING(b) USE_NL(k) NO_MERGE(k) PUSH_PRED(k) INDEX(k.c PK_C360_THONG_TIN_CA_NHAN) */
+                   k.MA_TINH, k.MA_XA, k.NHOM_TUOI, k.GIOI_TINH, k.TINH_TRANG_SONG, k.LOAI_GIAY_TO, k.DQ_FLAGS, 1
             FROM   DHUB.C360_QUEUE_BATCH b
             JOIN   DHUB.V_C360_TH_KHOA k ON k.MA_CD = b.MA_CD;
 
