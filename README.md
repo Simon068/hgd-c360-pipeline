@@ -116,6 +116,8 @@ docker compose -f docker/docker-compose.yml --profile bi --profile api up -d --b
 | [Batch 01](docs/Bao_cao_kiem_thu.md) | 50.000 công dân | Đối soát đạt |
 | [Batch 02](docs/Bao_cao_kiem_thu_batch_02.md) | 1 triệu công dân | Đối soát đạt |
 | [Batch 03](docs/Bao_cao_kiem_thu_batch_03.md) | 3 triệu công dân | Đối soát đạt; các vấn đề về tài nguyên và tốc độ ghi ở mục Tồn tại của báo cáo |
+| [Batch 04](docs/Bao_cao_kiem_thu_batch_04.md) | 7,9 triệu công dân, Mirror 111 cột | Đối soát đạt |
+| [Batch 05](docs/Bao_cao_kiem_thu_batch_05.md) | 7,9 triệu công dân, Mirror 23 cột, code sau khi sửa 26 bug | Đối soát đạt |
 
 Container Airflow được dùng tối đa 8 GB RAM; Full Load từ 3 triệu công dân trở lên cần hơn 3 GB. Oracle Free giới hạn 12 GB dữ liệu.
 
