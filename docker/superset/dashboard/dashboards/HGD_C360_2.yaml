@@ -216,7 +216,7 @@ position:
         Mỗi lỗi phát hiện khi chuẩn hóa được ghi lại cho từng công dân. Một công dân có thể mắc nhiều lỗi cùng lúc, nên cộng số lượng các loại lỗi sẽ lớn hơn số công dân có lỗi.
 
         - **Từng loại lỗi**: tính trên toàn quốc, ô lọc tỉnh không áp dụng. Số ở cuối thanh là số công dân mắc lỗi, % cạnh tên lỗi là tỷ lệ trên tổng số công dân.
-        - **So sánh giữa các tỉnh**: tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh, tỉnh nhiều lỗi nhất ở trên cùng. "Chưa xác định" luôn 100% vì không xác định được tỉnh cũng là 1 lỗi.
+        - **So sánh giữa các tỉnh**: tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh, tỉnh nhiều lỗi nhất ở trên cùng. "Chưa xác định" gồm người để trống địa chỉ và người có mã tỉnh, mã xã không tra được, nên tỷ lệ lỗi rất cao.
   ROW-1-0:
     type: ROW
     id: ROW-1-0

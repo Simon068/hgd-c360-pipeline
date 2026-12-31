@@ -487,7 +487,7 @@ position:
     meta:
       width: 12
       height: 14
-      code: '**Ghi chú.** Một công dân có thể mắc nhiều lỗi cùng lúc, nên tổng số lỗi lớn hơn số công dân có lỗi. Dòng Summary cuối ma trận là tổng của các tỉnh đang chọn. Tỉnh "Chưa xác định" luôn 100% có lỗi vì không xác định được tỉnh cũng là 1 lỗi, nên biểu đồ xếp hạng không gồm nhóm này. Nơi có rất ít công dân (như Bộ quốc phòng) thì tỷ lệ dễ cao bất thường, xem cột Tổng số công dân ở ma trận. Lỗi tỉnh / xã tính trên cả 3 nhóm địa chỉ của công dân, còn hàng tỉnh lấy theo địa chỉ thường trú, nên một tỉnh có thật vẫn có thể có người "có địa chỉ không xác định tỉnh".'
+      code: '**Ghi chú.** Một công dân có thể mắc nhiều lỗi cùng lúc, nên tổng số lỗi lớn hơn số công dân có lỗi. Dòng Summary cuối ma trận là tổng của các tỉnh đang chọn. "Chưa xác định" gồm người để trống địa chỉ và người có mã tỉnh, mã xã không tra được; đây không phải một tỉnh nên biểu đồ xếp hạng không gồm nhóm này. Nơi có rất ít công dân (như Bộ quốc phòng) thì tỷ lệ dễ cao bất thường, xem cột Tổng số công dân ở ma trận. Lỗi tỉnh / xã tính trên cả 3 nhóm địa chỉ của công dân, còn hàng tỉnh lấy theo địa chỉ thường trú, nên một tỉnh có thật vẫn có thể có người "có địa chỉ không xác định tỉnh".'
   TAB-tq1:
     type: TAB
     id: TAB-tq1

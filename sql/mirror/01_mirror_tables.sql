@@ -14,6 +14,7 @@
 
 CREATE TABLE DHUB.MIR_VSS_HO_GD_NHANKHAU (
     MA_CD                    VARCHAR2(30 BYTE) NOT NULL,
+    -- nguồn để trống thì ghi '-': cột này nằm trong khóa của Sink, NULL thì Sink không tìm ra dòng cũ
     MA_HO_GD                 VARCHAR2(30 BYTE),
     HO_TEN                   VARCHAR2(250 BYTE),
     GIOI_TINH                CHAR(1 BYTE),

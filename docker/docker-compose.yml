@@ -53,7 +53,9 @@ services:
     # Debezium Connect có sẵn Oracle source + JDBC sink connector.
     # Dùng 3.x: Debezium hỗ trợ Oracle 23ai từ dòng 3.x (2.7 không hỗ trợ); DB đang chạy là 26ai Free 23.26.
     # Ghim bản .Final để chạy lại cho cùng kết quả.
-    image: quay.io/debezium/connect:3.7.1.Final
+    # Image dựng thêm bộ chuyển giá trị cho mã hộ để trống (connect/ThayGiaTriTrong.java).
+    build: ./connect
+    image: hgd-connect:3.7.1
     container_name: connect
     depends_on: [kafka]
     ports: ["8083:8083"]
@@ -168,6 +170,8 @@ services:
       AIRFLOW__CORE__PARALLELISM: "4"
       # Code generator / jobs mount vào /opt/hgd; kết nối lấy từ đây, không mount docker/.env
       PYTHONPATH: /opt/hgd
+      # Log của job hiện dần trên giao diện; không có thì bị ngắt giữa chừng là mất hết log
+      PYTHONUNBUFFERED: "1"
       ORACLE_DSN: oracle:1521/${ORACLE_PDB:?Dat ORACLE_PDB trong docker/.env}
       SRC_USER: ${SRC_USER:?Dat SRC_USER trong docker/.env}
       SRC_PASSWORD: ${SRC_PASSWORD:?Dat SRC_PASSWORD trong docker/.env}
@@ -184,8 +188,8 @@ services:
       - ../jars/ojdbc11.jar:/opt/hgd/jars/ojdbc11.jar:ro
       - airflow-home:/opt/airflow
     # Airflow lúc rảnh 1,2 GB + Spark 2,2 GB (đo ở 7,9 triệu công dân) = 3,4 GB: 3 GB thì Spark bị kill giữa
-    # chừng, Mirror đã TRUNCATE. Batch 03 chạy đạt ở 5 GB.
-    mem_limit: 5g
+    # chừng, Mirror đã TRUNCATE. 8 GB là mức trần để dư chỗ, không phải phần RAM giữ sẵn.
+    mem_limit: 8g
 
 volumes:
   oracle-data:

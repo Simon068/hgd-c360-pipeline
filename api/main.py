@@ -137,14 +137,18 @@ def tra_cuu_lo(request: Request, body: LoMa):
     ds = list(dict.fromkeys(m.strip() for m in body.danh_sach_ma if m.strip()))   # bỏ trùng, giữ thứ tự
     if not ds:
         raise HTTPException(422, "danh_sach_ma rong")
-    kq = do_ma(ds)
+    # Mã quá dài không thể khớp cột nào: trả 422 cho riêng mã đó (như API 1), không gửi xuống Oracle.
+    # Tham số từ 32.768 ký tự trở lên làm lỗi cả câu lệnh, các mã đúng trong lô cũng mất kết quả.
+    kq = {m: {"ma": m, "trang_thai": 422} for m in ds if len(m) > config.MA_DAI_TOI_DA}
+    if hop_le := [m for m in ds if m not in kq]:
+        kq |= do_ma(hop_le)
     request.state.audit = [(m, kq[m]["trang_thai"], so_ket_qua(kq[m])) for m in ds]
     return {"so_ma": len(ds), "ket_qua": [kq[m] for m in ds]}
 
 
 # ---------- API 1 (khai báo cuối) ----------
 @app.get("/api/v1/ca-nhan/{ma}", dependencies=[Depends(can_quyen("tra_cuu"))])
-def tra_cuu(request: Request, ma: str = Path(min_length=1, max_length=50)):
+def tra_cuu(request: Request, ma: str = Path(min_length=1, max_length=config.MA_DAI_TOI_DA)):
     ma = ma.strip()
     kq = do_ma([ma])[ma]
     request.state.audit = [(ma, kq["trang_thai"], so_ket_qua(kq))]

@@ -4,6 +4,7 @@
 --
 -- Đầu vào: MIR_VSS_HO_GD_NHANKHAU (1 người ở nhiều hộ -> nhiều dòng cùng MA_CD).
 -- Đầu ra: mỗi MA_CD còn dòng hợp lệ -> đúng 1 dòng (mới nhất), giữ nguyên các cột của Mirror.
+--   Mã hộ '-' là giá trị Mirror ghi thay cho mã hộ để trống ở nguồn, ở đây đổi lại thành NULL.
 --   MA_CD không còn dòng hợp lệ nào thì không xuất hiện; Near Real-time dựa vào đó để DELETE khỏi C360.
 --
 -- Bước 1, lọc nghiệp vụ (biểu thức theo nguyên văn Đề Phần 2 mục 1): loại TYPEID GT/GM/GG/GK
@@ -23,7 +24,7 @@
 -- cả bảng 1 triệu dòng chỉ còn 7 dòng rồi chọn cách chạy cho 7 dòng. Có hint thì nó đọc thử vài khối để ước lượng.
 
 CREATE OR REPLACE VIEW DHUB.V_C360_NHANKHAU_HOP_LE AS
-SELECT MA_CD, MA_HO_GD, HO_TEN, GIOI_TINH, NGAY_SINH, SO_CMTND, PHONE_NUMBER, MA_TINH, MA_XA, QUOC_TICH,
+SELECT MA_CD, NULLIF(MA_HO_GD, '-') AS MA_HO_GD, HO_TEN, GIOI_TINH, NGAY_SINH, SO_CMTND, PHONE_NUMBER, MA_TINH, MA_XA, QUOC_TICH,
        IS_ALIVE, CREATED_DATE, MODIFY_DATE, TYPEID, MA_TINH_KS, MA_XA_KS, ID, MA_CD_OLD,
        TRANG_THAI_DUYET, DM_DAN_TOC_ID, MA_TINH_LH, MA_XA_LH, SO_CCCD
 FROM (

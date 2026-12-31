@@ -25,6 +25,32 @@
 -- CDC / Near Real-time đang chạy có thể làm lệch tạm thời; chạy lại sau 1-2 phút để phân biệt
 -- lệch thật với trễ.
 
+-- Các dòng (MA_CD, MA_HO_GD) có nội dung khác nhau giữa nguồn và Mirror, hoặc chỉ có ở 1 bên.
+-- Dòng nguồn tính 1, dòng Mirror tính -1, gộp theo mọi cột: tổng khác 0 là khác. Mỗi bảng đọc 1 lần (MINUS hai
+-- chiều phải đọc 2 lần). GROUP BY coi NULL = NULL. DISTINCT: dòng khác nội dung có mặt ở cả 2 bên, đếm 1 lần.
+-- Mã hộ để trống ở nguồn thì Mirror ghi '-' (docker/connect/ThayGiaTriTrong.java, jobs/full_load.py).
+CREATE OR REPLACE VIEW DHUB.V_RECON_KHAC_MIRROR AS
+SELECT DISTINCT MA_CD, MA_HO_GD
+FROM  (SELECT MA_CD, MA_HO_GD
+       FROM  (SELECT MA_CD, NVL(MA_HO_GD, '-') AS MA_HO_GD, HO_TEN, GIOI_TINH, NGAY_SINH, SO_CMTND, PHONE_NUMBER,
+                     MA_TINH, MA_XA, QUOC_TICH, IS_ALIVE, CREATED_DATE, MODIFY_DATE, TYPEID, MA_TINH_KS, MA_XA_KS,
+                     ID, MA_CD_OLD, TRANG_THAI_DUYET, DM_DAN_TOC_ID, MA_TINH_LH, MA_XA_LH, SO_CCCD,
+                     1 AS BEN
+              FROM   VSS.VSS_HO_GD_NHANKHAU
+              UNION ALL
+              SELECT MA_CD, MA_HO_GD, HO_TEN, GIOI_TINH, NGAY_SINH, SO_CMTND, PHONE_NUMBER,
+                     MA_TINH, MA_XA, QUOC_TICH, IS_ALIVE, CREATED_DATE, MODIFY_DATE, TYPEID, MA_TINH_KS, MA_XA_KS,
+                     ID, MA_CD_OLD, TRANG_THAI_DUYET, DM_DAN_TOC_ID, MA_TINH_LH, MA_XA_LH, SO_CCCD,
+                     -1
+              FROM   DHUB.MIR_VSS_HO_GD_NHANKHAU)
+       GROUP  BY MA_CD, MA_HO_GD, HO_TEN, GIOI_TINH, NGAY_SINH, SO_CMTND, PHONE_NUMBER, MA_TINH, MA_XA,
+                 QUOC_TICH, IS_ALIVE, CREATED_DATE, MODIFY_DATE, TYPEID, MA_TINH_KS, MA_XA_KS, ID, MA_CD_OLD,
+                 TRANG_THAI_DUYET, DM_DAN_TOC_ID, MA_TINH_LH, MA_XA_LH, SO_CCCD
+       HAVING SUM(BEN) <> 0);
+
+SHOW ERRORS VIEW DHUB.V_RECON_KHAC_MIRROR
+
+
 CREATE OR REPLACE PROCEDURE DHUB.RECON_CHAY (p_so_mau IN NUMBER DEFAULT 1000) AS
     v_run   NUMBER;
     v_lech  NUMBER;
@@ -63,38 +89,14 @@ BEGIN
     FROM (SELECT MAX(MODIFY_DATE) AS MX FROM VSS.VSS_HO_GD_NHANKHAU WHERE MODIFY_DATE <= SYSDATE) n,
          (SELECT MAX(MODIFY_DATE) AS MX FROM DHUB.MIR_VSS_HO_GD_NHANKHAU WHERE MODIFY_DATE <= SYSDATE) m;
 
-    -- Nội dung từng dòng, đủ 23 cột của Mirror. Dòng nguồn tính 1, dòng Mirror tính -1, gộp theo mọi cột: tổng khác 0
-    -- là dòng chỉ có ở 1 bên. Mỗi bảng đọc 1 lần (MINUS hai chiều phải đọc 2 lần). GROUP BY coi NULL = NULL.
-    -- Số dòng bằng nhau và MODIFY_DATE mới nhất đã theo kịp vẫn chưa đủ: 1 thay đổi bị mất rồi thay đổi sau
-    -- vẫn sang bình thường thì 2 chỉ tiêu trên đều đạt. DISTINCT: dòng khác nội dung có mặt ở cả 2 bên, đếm 1 lần.
+    -- Nội dung từng dòng, đủ 23 cột. Số dòng bằng nhau và MODIFY_DATE mới nhất đã theo kịp vẫn chưa đủ:
+    -- 1 thay đổi bị mất rồi thay đổi sau vẫn sang bình thường thì 2 chỉ tiêu trên đều đạt.
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA, GHI_CHU)
-    WITH ca_hai AS (
-        SELECT MA_CD, MA_HO_GD, HO_TEN, GIOI_TINH, NGAY_SINH, SO_CMTND, PHONE_NUMBER, MA_TINH, MA_XA,
-               QUOC_TICH, IS_ALIVE, CREATED_DATE, MODIFY_DATE, TYPEID, MA_TINH_KS, MA_XA_KS, ID, MA_CD_OLD,
-               TRANG_THAI_DUYET, DM_DAN_TOC_ID, MA_TINH_LH, MA_XA_LH, SO_CCCD,
-               1 AS BEN
-        FROM   VSS.VSS_HO_GD_NHANKHAU
-        UNION ALL
-        SELECT MA_CD, MA_HO_GD, HO_TEN, GIOI_TINH, NGAY_SINH, SO_CMTND, PHONE_NUMBER, MA_TINH, MA_XA,
-               QUOC_TICH, IS_ALIVE, CREATED_DATE, MODIFY_DATE, TYPEID, MA_TINH_KS, MA_XA_KS, ID, MA_CD_OLD,
-               TRANG_THAI_DUYET, DM_DAN_TOC_ID, MA_TINH_LH, MA_XA_LH, SO_CCCD,
-               -1
-        FROM   DHUB.MIR_VSS_HO_GD_NHANKHAU
-    ),
-    khac AS (
-        SELECT DISTINCT MA_CD, MA_HO_GD
-        FROM  (SELECT MA_CD, MA_HO_GD
-               FROM   ca_hai
-               GROUP  BY MA_CD, MA_HO_GD, HO_TEN, GIOI_TINH, NGAY_SINH, SO_CMTND, PHONE_NUMBER, MA_TINH, MA_XA,
-                         QUOC_TICH, IS_ALIVE, CREATED_DATE, MODIFY_DATE, TYPEID, MA_TINH_KS, MA_XA_KS, ID, MA_CD_OLD,
-                         TRANG_THAI_DUYET, DM_DAN_TOC_ID, MA_TINH_LH, MA_XA_LH, SO_CCCD
-               HAVING SUM(BEN) <> 0)
-    )
     SELECT v_run, 'NGUON_MIRROR', 'NOI_DUNG', 'TONG', 0, COUNT(*),
            CASE WHEN COUNT(*) = 0 THEN 'DAT' ELSE 'LECH' END,
            CASE WHEN COUNT(*) > 0 THEN SUBSTR('Vi du: ' || LISTAGG(CASE WHEN STT <= 20 THEN MA_CD END, ', ')
                                                 WITHIN GROUP (ORDER BY MA_CD), 1, 500) END
-    FROM  (SELECT MA_CD, ROW_NUMBER() OVER (ORDER BY MA_CD) AS STT FROM khac);
+    FROM  (SELECT MA_CD, ROW_NUMBER() OVER (ORDER BY MA_CD) AS STT FROM DHUB.V_RECON_KHAC_MIRROR);
 
     -- 2a. Số công dân hợp lệ duy nhất trên Mirror = số dòng C360 (công thức nguyên văn Đề)
     INSERT INTO DHUB.RECON_KET_QUA (RUN_ID, NHOM, CHI_TIEU, PHAM_VI, GIA_TRI_1, GIA_TRI_2, KET_QUA)
@@ -139,7 +141,7 @@ BEGIN
                CASE WHEN e.MA_CD IS NULL AND c.MA_CD IS NULL THEN 1
                     WHEN e.MA_CD IS NULL OR  c.MA_CD IS NULL THEN 0
                     WHEN DECODE(c.ID, e.ID, 1, 0) = 1
-                     AND DECODE(c.MA_HO_GD, e.MA_HO_GD, 1, 0) = 1
+                     AND DECODE(c.MA_HO_GD, NULLIF(e.MA_HO_GD, '-'), 1, 0) = 1
                      AND DECODE(c.MA_TINH_GOC, e.MA_TINH, 1, 0) = 1
                      AND DECODE(c.MA_XA_GOC, e.MA_XA, 1, 0) = 1
                      AND DECODE(c.NGAY_SINH_GOC, e.NGAY_SINH, 1, 0) = 1
@@ -279,5 +281,57 @@ END RECON_CHAY;
 /
 
 SHOW ERRORS PROCEDURE DHUB.RECON_CHAY
+
+
+-- Nạp bù Mirror cho các mã mà NGUON_MIRROR / NOI_DUNG báo LECH, chạy tay:
+--   SET SERVEROUTPUT ON
+--   EXEC DHUB.MIRROR_NAP_BU
+-- Cần khi hai người trong cùng hộ đổi chéo mã cho nhau, hoặc gộp hồ sơ trùng. Debezium tách việc đổi mã thành
+-- xóa khóa cũ + thêm khóa mới, từng dòng một; lệnh xóa của dòng sau xóa luôn dòng mà dòng trước vừa thêm.
+--
+-- So 2 lần cách nhau p_cho_giay, chỉ nạp mã lệch ở cả 2 lần: lần đầu có thể chỉ là CDC chưa kịp.
+-- Lệch quá p_toi_da mã thì không phải ca này (CDC đang dừng / mất thay đổi): báo lỗi, chạy lại DAG c360_khoi_tao.
+-- Trigger của Mirror đưa các mã này vào Queue nên C360 tự cập nhật ở phút sau.
+CREATE OR REPLACE PROCEDURE DHUB.MIRROR_NAP_BU (p_toi_da IN NUMBER DEFAULT 1000, p_cho_giay IN NUMBER DEFAULT 60) AS
+    v_lan_1  SYS.ODCIVARCHAR2LIST;
+    v_ma     SYS.ODCIVARCHAR2LIST;
+    v_so_dong NUMBER;
+BEGIN
+    SELECT DISTINCT MA_CD BULK COLLECT INTO v_lan_1
+    FROM   DHUB.V_RECON_KHAC_MIRROR
+    FETCH  FIRST p_toi_da + 1 ROWS ONLY;
+    IF v_lan_1.COUNT > p_toi_da THEN
+        RAISE_APPLICATION_ERROR(-20001, 'Lech hon ' || p_toi_da || ' ma: kiem CDC, chay lai DAG c360_khoi_tao');
+    END IF;
+    IF v_lan_1.COUNT > 0 THEN
+        DBMS_SESSION.SLEEP(p_cho_giay);
+    END IF;
+
+    SELECT DISTINCT MA_CD BULK COLLECT INTO v_ma
+    FROM   DHUB.V_RECON_KHAC_MIRROR
+    WHERE  MA_CD IN (SELECT COLUMN_VALUE FROM TABLE(v_lan_1));
+
+    FORALL i IN 1 .. v_ma.COUNT
+        DELETE FROM DHUB.MIR_VSS_HO_GD_NHANKHAU WHERE MA_CD = v_ma(i);
+    INSERT INTO DHUB.MIR_VSS_HO_GD_NHANKHAU
+          (MA_CD, MA_HO_GD, HO_TEN, GIOI_TINH, NGAY_SINH, SO_CMTND, PHONE_NUMBER, MA_TINH, MA_XA,
+           QUOC_TICH, IS_ALIVE, CREATED_DATE, MODIFY_DATE, TYPEID, MA_TINH_KS, MA_XA_KS, ID, MA_CD_OLD,
+           TRANG_THAI_DUYET, DM_DAN_TOC_ID, MA_TINH_LH, MA_XA_LH, SO_CCCD)
+    SELECT MA_CD, NVL(MA_HO_GD, '-'), HO_TEN, GIOI_TINH, NGAY_SINH, SO_CMTND, PHONE_NUMBER, MA_TINH, MA_XA,
+           QUOC_TICH, IS_ALIVE, CREATED_DATE, MODIFY_DATE, TYPEID, MA_TINH_KS, MA_XA_KS, ID, MA_CD_OLD,
+           TRANG_THAI_DUYET, DM_DAN_TOC_ID, MA_TINH_LH, MA_XA_LH, SO_CCCD
+    FROM   VSS.VSS_HO_GD_NHANKHAU
+    WHERE  MA_CD IN (SELECT COLUMN_VALUE FROM TABLE(v_ma));
+    v_so_dong := SQL%ROWCOUNT;
+    COMMIT;
+    DBMS_OUTPUT.PUT_LINE('Nap bu ' || v_ma.COUNT || ' ma, ' || v_so_dong || ' dong');
+EXCEPTION
+    WHEN OTHERS THEN
+        ROLLBACK;
+        RAISE;
+END MIRROR_NAP_BU;
+/
+
+SHOW ERRORS PROCEDURE DHUB.MIRROR_NAP_BU
 
 EXIT;

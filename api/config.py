@@ -19,6 +19,7 @@ DSN = os.environ.get("API_DSN") or os.environ["ORACLE_DSN"]
 DO_TRE_GIAY = int(os.environ.get("API_DO_TRE_GIAY", "120"))
 # API 2: tối đa 1.000 mã / lần (Đề)
 LO_TOI_DA = 1000
+MA_DAI_TOI_DA = 50
 # API 3 / API 4: số dòng tối đa mỗi lần trả về, chặn 1 yêu cầu kéo quá nhiều dòng (Đề mục 5: không OOM)
 TIM_KIEM_TOI_DA = 100
 TRANG_TOI_DA = 1000

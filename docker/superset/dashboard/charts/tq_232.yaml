@@ -1,5 +1,5 @@
 slice_name: Tỷ lệ có lỗi theo tỉnh / thành phố (12 nơi cao nhất)
-description: 'Tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh; cao nhất ở trên. Không gồm nhóm Chưa xác định: nhóm này luôn 100% có lỗi (xem ở ma trận lỗi).'
+description: 'Tỷ lệ công dân mắc ít nhất 1 lỗi trong tỉnh; cao nhất ở trên. Không gồm nhóm Chưa xác định vì đây không phải một tỉnh: nhóm này gồm người để trống địa chỉ và người có mã tỉnh, mã xã không tra được (xem ở ma trận lỗi).'
 certified_by: null
 certification_details: null
 viz_type: echarts_timeseries_bar
