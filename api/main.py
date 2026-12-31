@@ -6,10 +6,12 @@ Tài liệu tương tác:                http://localhost:8000/docs
 """
 import base64
 import json
+import sys
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 
+import oracledb
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
@@ -28,7 +30,14 @@ async def lifespan(app):
     db.dong()
 
 
-app = FastAPI(title="Tra cuu C360", lifespan=lifespan)
+# Quá max_body_size thì trả 413 ngay, không đọc hết body vào RAM. Lúc này chưa kiểm key nên không ghi audit.
+app = FastAPI(title="Tra cuu C360", lifespan=lifespan, max_body_size=config.BODY_TOI_DA)
+
+
+@app.exception_handler(db.KhongPhanHoi)
+def loi_oracle(request: Request, e: db.KhongPhanHoi):
+    print(f"[api] Oracle khong phan hoi: {e}", file=sys.stderr)
+    return JSONResponse(status_code=503, content={"detail": "Co so du lieu khong phan hoi, thu lai sau"})
 
 
 @app.middleware("http")
@@ -52,13 +61,32 @@ async def ghi_audit(request: Request, call_next):
 
 # Các API viết bằng `def` (không async): FastAPI chạy trong nhóm luồng, xem api/db.py.
 
+# ---------- Đọc C360 (cả 4 API) ----------
+def chan_khi_dang_nap():
+    if db.doc(queries.SQL_TAM_DUNG, {})[0]["TAM_DUNG"]:
+        raise HTTPException(503, "C360 dang nap lai, thu lai sau")
+
+
+def doc_c360(sql, params):
+    """Đang nạp lại thì C360 trống: trả 503, không trả 404 như thể không có người đó.
+    Xem cờ cả trước và sau khi đọc: lần nạp có thể bắt đầu, hoặc vừa xong, trong lúc câu lệnh chạy."""
+    chan_khi_dang_nap()
+    try:
+        rows = db.doc(sql, params)
+    except oracledb.Error:      # TRUNCATE cắt ngang câu đang đọc (ORA-08103)
+        chan_khi_dang_nap()
+        raise
+    chan_khi_dang_nap()
+    return rows
+
+
 # ---------- Dò mã qua 3 tầng (API 1 dùng cho 1 mã, API 2 cho cả lô) ----------
 def do_ma(ds):
     """ds: list mã không trùng. Trả về {ma: ket_qua}; ket_qua có trang_thai 200 / 404 / 409."""
     n = next(k for k in queries.CO_BIND if k >= len(ds))
     binds = {f"m{i}": v for i, v in enumerate(ds + [ds[-1]] * (n - len(ds)))}
     khop = {m: [] for m in ds}
-    for r in db.doc(queries.sql_do_ma(n), binds):
+    for r in doc_c360(queries.sql_do_ma(n), binds):
         khop[r.pop("KHOA")].append(r)
 
     kq = {}
@@ -89,8 +117,8 @@ def tim_kiem(request: Request,
              ho_ten: str = Query(min_length=1, max_length=250, description="co dau hoac khong dau"),
              ngay_sinh: str = Query(pattern=r"^\d{4}(\d{2}(\d{2})?)?$",
                                     description="YYYY, YYYYMM hoac YYYYMMDD")):
-    rows = db.doc(queries.SQL_TIM_KIEM, {"ho_ten": ho_ten, "ngay_sinh": ngay_sinh,
-                                         "so_dong": config.TIM_KIEM_TOI_DA + 1})
+    rows = doc_c360(queries.SQL_TIM_KIEM, {"ho_ten": ho_ten, "ngay_sinh": ngay_sinh,
+                                           "so_dong": config.TIM_KIEM_TOI_DA + 1})
     con_nua = len(rows) > config.TIM_KIEM_TOI_DA        # lấy dư 1 dòng để biết còn hay hết
     rows = rows[:config.TIM_KIEM_TOI_DA]
     request.state.audit = [(f"ho_ten={ho_ten};ngay_sinh={ngay_sinh}", 200, len(rows))]
@@ -118,7 +146,7 @@ def thay_doi(request: Request, cursor: str | None = None,
     params = {"do_tre": config.DO_TRE_GIAY, "so_dong": so_dong + 1}
     if cursor:
         params |= giai_con_tro(cursor)
-    rows = db.doc(queries.sql_thay_doi(bool(cursor)), params)
+    rows = doc_c360(queries.sql_thay_doi(bool(cursor)), params)
     con_nua = len(rows) > so_dong
     rows = rows[:so_dong]
     request.state.audit = [(cursor or "(trang dau)", 200, len(rows))]

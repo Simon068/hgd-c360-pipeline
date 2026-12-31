@@ -164,7 +164,7 @@ hgd-c360-pipeline/
 | Đối soát tính lại độc lập, không dùng view 04 / 05 | View sai thì đối soát vẫn bắt được | Bước 6 |
 | BI đọc View trên 2 bảng tổng hợp `C360_TH_*` | Không phải đếm lại C360 mỗi lần mở dashboard. Hai bảng được cập nhật cùng transaction với C360 nên không cần job làm mới, số luôn khớp | Bước 5, Bước 7.1 |
 | API 4 chỉ trả dòng cũ hơn 120 giây | Con trỏ không vượt qua lô chưa commit | Bước 7.2 |
-| Audit Log ghi bất đồng bộ theo lô | Không làm chậm API; đổi lại có thể mất khoảng 2 giây log khi bị kill. Lô nào ghi xuống Oracle bị lỗi thì mất luôn, không thử lại: Oracle mất kết nối bao lâu thì mất log bấy lâu | Bước 7.2 |
+| Audit Log ghi bất đồng bộ theo lô | Không làm chậm API; đổi lại có thể mất khoảng 2 giây log khi bị kill. Lô nào ghi xuống Oracle bị lỗi thì vào lại hàng đợi, đợt sau ghi tiếp; bị kill đúng lúc đó thì mất các dòng đang chờ | Bước 7.2 |
 | Near Real-time chạy trong Oracle, không lên Airflow | Job mỗi phút; Airflow chỉ tắt / bật quanh lúc nạp lại | Bước 8 |
 
 ---
@@ -173,7 +173,10 @@ hgd-c360-pipeline/
 
 ## Bước 1. Hạ tầng — `docker/`
 - Mặc định chỉ chạy Oracle; các dịch vụ khác bật theo profile (bảng 1.3). Connector JSON không ghi cứng host, cổng, mật khẩu: tất cả là `${env:...}`, compose truyền từ `docker/.env`.
-- Kafka không gắn volume: chỉ dùng `docker stop` / `docker start`; `docker compose down` làm mất vị trí đọc (Bước 4).
+- Kafka ghi dữ liệu ở volume `kafka-data` (`KAFKA_LOG_DIRS`), nên tạo lại container không mất vị trí đọc (Bước 4). `docker compose down -v` xóa cả volume, khi đó phải chạy lại `c360_khoi_tao`.
+- Mọi cổng chỉ mở trên `127.0.0.1`, vì Kafka, Kafka Connect và Kafka UI không có đăng nhập. Vào từ máy khác qua SSH tunnel (README).
+- Container chết hoặc máy khởi động lại thì tự bật (`restart: unless-stopped`), trừ container đã `docker stop`. Lúc đó Docker không theo thứ tự `depends_on`: Oracle lên chậm hơn Connect, hoặc chết lúc Sink đang ghi, thì task của Sink `FAILED` và nằm luôn; Source thường tự thử lại, gặp 1 lần `FAILED` khi thử (chưa rõ nguyên nhân, bật lại thì chạy tiếp). Container Connect có vòng lặp mỗi phút xem cả hai connector, task hỏng thì bật lại, chạy tiếp từ vị trí đã lưu nên không mất, không trùng. Vòng lặp không đụng tới connector đang được DAG dừng. Lỗi không tự hết (ví dụ mất archive log) thì cứ mỗi phút lại hỏng một lần, xem log của container `connect`.
+- Kafka chết rồi lên lại: Connect mặc định chờ 5 phút mới chạy tiếp connector, ở đây đặt 0 vì chỉ có 1 worker.
 
 ## Bước 2. Nguồn và dữ liệu giả lập — `sql/source/`, `generator/`
 - **Script 1** (`seed.py`): sinh người sạch (`citizens.py`) rồi mới làm bẩn (`anomalies.py`) theo tỷ lệ ở `config.py`. Sinh và ghi từng khúc 100.000 người nên RAM không tăng theo số người (30/12). Mỗi dòng mang tag ca lỗi; `verify_seed.sql` đếm lại độc lập trên DB, phải khớp số Script 1 in ra.
@@ -322,8 +325,10 @@ Luồng: `Mirror → 04 (ai lên C360) → 05 (giá trị gì) → 09 / 10 ghi v
 - **Con trỏ cần cả `ID`:** Full Load ghi cùng một `SYNC_DATE` cho cả bảng. **Trễ 120 giây:** lô Near Real-time chưa commit thì chưa ai thấy; trả ngay thì con trỏ vượt qua và bỏ sót mãi mãi. Con trỏ kèm `MA_CD` cho trường hợp `ID` trống hoặc trùng (nguồn không ràng buộc). Điều kiện sau con trỏ tách thành 3 khoảng, mỗi khoảng đi thẳng tới chỗ cần đọc trong index, để trang cuối không chậm hơn trang đầu (sửa 30/12).
 - **`IN (...)` làm tròn 1 / 10 / 100 / 1.000 tham số:** chỉ 4 câu SQL khác nhau, Oracle dùng lại execution plan.
 - **Xác thực:** `X-API-Key` băm SHA-256 rồi tìm trong `API_KEY` (chỉ lưu mã băm); thiếu / sai 401, thiếu scope 403.
-- **Audit Log:** middleware đưa vào hàng đợi trong bộ nhớ, luồng nền cứ 2 giây ghi một lô (tối đa 500 dòng); ghi cả lần bị từ chối.
-- User Oracle riêng chỉ đọc C360, `C360_DA_XOA` và `API_KEY`, chỉ ghi Audit Log; container 256 MB, chạy bằng user `nobody`.
+- **Audit Log:** middleware đưa vào hàng đợi trong bộ nhớ, luồng nền cứ 2 giây ghi một lô (tối đa 500 dòng); ghi cả lần bị từ chối. Oracle lỗi thì đưa lô đó lại hàng đợi, đợt sau ghi tiếp; mất kết nối đúng lúc `COMMIT` thì có thể ghi trùng. Hàng đợi tối đa 50.000 dòng, đầy thì bỏ dòng mới để không làm chậm API.
+- **Trả 503 khi chưa phục vụ được:** C360 đang nạp lại hoặc lần nạp trước hỏng giữa chừng (`TAM_DUNG` = 1, bảng đang trống); Oracle treo hoặc mất kết nối. Chờ kết nối rảnh tối đa 5 giây, mỗi lần gọi Oracle tối đa 10 giây; Oracle treo hẳn thì driver chờ thêm một lần nữa để hủy câu lệnh, nên lâu nhất khoảng 20 giây.
+- **Giới hạn request:** quá 512 KB thì trả 413 trước khi đọc hết body. Lúc này chưa kiểm key nên không có dòng Audit Log. Lô hợp lệ lớn nhất khoảng 285 KB.
+- User Oracle riêng chỉ đọc C360, `C360_DA_XOA`, `C360_SYNC_CONTROL` và `API_KEY`, chỉ ghi Audit Log; container 256 MB, chạy bằng user `nobody`.
 
 ## Bước 8. Điều phối — `airflow/dags/` (xong 24/12)
 Đề tuần 4: đưa các job lên Airflow DAG, cấu hình lịch chạy, tham số, retry.

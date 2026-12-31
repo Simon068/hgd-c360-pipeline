@@ -3,13 +3,18 @@
 API chỉ bỏ bản ghi vào hàng đợi trong bộ nhớ rồi trả lời ngay (không chờ DB). 1 luồng nền
 cứ 2 giây lấy hết hàng đợi, ghi xuống DHUB.API_AUDIT_LOG theo lô 500 dòng
 (executemany, 1 lần COMMIT mỗi lô).
-Đổi lại: tiến trình API bị kill đột ngột thì mất các dòng chưa kịp ghi (tối đa ~2 giây).
+Oracle lỗi thì đưa lô đó lại hàng đợi, đợt sau ghi tiếp. Mất kết nối đúng lúc COMMIT thì không biết lô đã ghi
+hay chưa, nên có thể ghi trùng: chấp nhận trùng hơn là mất.
+Đổi lại: tiến trình API bị kill đột ngột thì mất các dòng chưa ghi (bình thường ~2 giây, lúc Oracle lỗi thì
+mọi dòng đang chờ); hàng đợi đầy thì bỏ dòng mới.
 Tắt bình thường (Ctrl+C, docker stop) thì ghi nốt phần còn lại trước khi dừng.
 """
 import queue
 import sys
 import threading
 from datetime import datetime, timedelta, timezone
+
+import oracledb
 
 from api import db, queries
 
@@ -37,7 +42,19 @@ def ghi(dong):
         pass            # hàng đợi đầy (DB lỗi lâu): bỏ dòng, không để API phải chờ
 
 
+def _tra_lai(lo):
+    """Đưa lô chưa ghi được về cuối hàng đợi (mỗi dòng mang sẵn THOI_GIAN nên thứ tự không quan trọng).
+    Không chờ: hết chỗ thì bỏ phần còn lại. Trả về số dòng bị bỏ."""
+    for i, dong in enumerate(lo):
+        try:
+            _hang_doi.put_nowait(dong)
+        except queue.Full:
+            return len(lo) - i
+    return 0
+
+
 def _xa_hang_doi():
+    """Ghi hết hàng đợi. Lỗi Oracle thì dừng, đợt sau thử lại."""
     while True:
         lo = []
         try:
@@ -49,8 +66,15 @@ def _xa_hang_doi():
             return
         try:
             db.ghi_lo(queries.SQL_AUDIT, lo)
-        except Exception as e:      # lỗi DB không được làm chết luồng nền
-            print(f"[audit] khong ghi duoc {len(lo)} dong: {e}", file=sys.stderr)
+        except (oracledb.IntegrityError, oracledb.DataError) as e:      # dữ liệu sai: thử lại vẫn hỏng
+            print(f"[audit] bo {len(lo)} dong, du lieu sai: {e}", file=sys.stderr)
+        except (oracledb.Error, db.KhongPhanHoi) as e:
+            bo = _tra_lai(lo)
+            print(f"[audit] chua ghi duoc {len(lo)} dong, bo {bo}, dang cho {_hang_doi.qsize()}: {e}",
+                  file=sys.stderr)
+            return
+        except Exception as e:      # lỗi khác không được làm chết luồng nền
+            print(f"[audit] bo {len(lo)} dong: {e}", file=sys.stderr)
 
 
 def _chay():
@@ -70,3 +94,5 @@ def dung():
     _dung.set()
     _luong.join()
     _xa_hang_doi()
+    if _hang_doi.qsize():
+        print(f"[audit] mat {_hang_doi.qsize()} dong chua ghi", file=sys.stderr)

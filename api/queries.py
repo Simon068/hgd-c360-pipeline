@@ -10,6 +10,9 @@ COT = """MA_CD AS MA_SO_BHXH, MA_CD_OLD AS MA_SO_BHXH_CU, SO_DINH_DANH, HO_TEN, 
        MA_TINH, MA_XA, MA_TINH_GOC, MA_XA_GOC, MA_TINH_LH, MA_XA_LH, MA_TINH_LH_GOC, MA_XA_LH_GOC,
        MA_TINH_KS, MA_XA_KS, MA_TINH_KS_GOC, MA_XA_KS_GOC, MA_HO_GD, ID, DQ_FLAGS, SYNC_DATE"""
 
+# 1 = C360 đang nạp lại, hoặc lần nạp trước hỏng giữa chừng (sql/c360/09): bảng đang trống
+SQL_TAM_DUNG = "SELECT TAM_DUNG FROM DHUB.C360_SYNC_CONTROL WHERE ID = 1"
+
 # ---------- API 1 / API 2: dò mã qua 3 tầng ----------
 TANG = {1: "MA_SO_BHXH", 2: "MA_SO_BHXH_CU", 3: "SO_DINH_DANH"}
 
