@@ -11,7 +11,7 @@ Cập nhật: 28/12.
 | Tầng | Phạm vi | Vai trò | Khóa |
 |---|---|---|---|
 | **Nguồn** | schema `VSS` | DB nghiệp vụ, dữ liệu do Script 1 / Script 2 sinh | Không có khóa chính |
-| **Mirror** | `DHUB.MIR_VSS_*` | Bản sao 100% nguồn, nhận Full Load + CDC | `(MA_CD, MA_HO_GD)` |
+| **Mirror** | `DHUB.MIR_VSS_*` | Đủ số dòng như nguồn. Bảng nhân khẩu chỉ giữ 23 / 111 cột mà C360 dùng, nhận Full Load + CDC; 3 danh mục đủ cột, chỉ nhận Full Load | `(MA_CD, MA_HO_GD)` |
 | **C360** | `DHUB.C360_*` | Dữ liệu chuẩn hóa, mỗi công dân 1 dòng, gắn `DQ_FLAGS` | `MA_CD` |
 | **Khai thác** | `RECON_*`, `V_BI_*`, API | Đối soát 3 tầng, Dashboard BI, REST API | – |
 
@@ -164,7 +164,7 @@ hgd-c360-pipeline/
 | Đối soát tính lại độc lập, không dùng view 04 / 05 | View sai thì đối soát vẫn bắt được | Bước 6 |
 | BI đọc View trên 2 bảng tổng hợp `C360_TH_*` | Không phải đếm lại C360 mỗi lần mở dashboard. Hai bảng được cập nhật cùng transaction với C360 nên không cần job làm mới, số luôn khớp | Bước 5, Bước 7.1 |
 | API 4 chỉ trả dòng cũ hơn 120 giây | Con trỏ không vượt qua lô chưa commit | Bước 7.2 |
-| Audit Log ghi bất đồng bộ theo lô | Không làm chậm API; đổi lại có thể mất khoảng 2 giây log khi bị kill | Bước 7.2 |
+| Audit Log ghi bất đồng bộ theo lô | Không làm chậm API; đổi lại có thể mất khoảng 2 giây log khi bị kill. Lô nào ghi xuống Oracle bị lỗi thì mất luôn, không thử lại: Oracle mất kết nối bao lâu thì mất log bấy lâu | Bước 7.2 |
 | Near Real-time chạy trong Oracle, không lên Airflow | Job mỗi phút; Airflow chỉ tắt / bật quanh lúc nạp lại | Bước 8 |
 
 ---

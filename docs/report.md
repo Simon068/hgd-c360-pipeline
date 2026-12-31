@@ -1,6 +1,6 @@
 # Các phần có thể gây lỗi khi chạy pipeline
 
-Cập nhật: 30/12/2026. Phạm vi: toàn luồng, từ Nguồn đến C360, đối soát, BI, API, Airflow.
+Cập nhật: 31/12/2026. Phạm vi: toàn luồng, từ Nguồn đến C360, đối soát, BI, API, Airflow.
 
 Hiện tại luồng chạy đúng với 3 triệu công dân tự sinh (Batch 03): Nguồn, Mirror và C360 khớp nhau, đối soát đạt. Trừ các dòng có ghi Batch 03, các điểm dưới đây chưa gây lỗi trên bộ dữ liệu này, nhưng có thể xảy ra với dữ liệu thật hoặc khi vận hành lâu dài.
 
@@ -35,6 +35,19 @@ Có cảnh báo nên ít nguy hiểm hơn, nhưng làm tỷ lệ lỗi cao hơn 
 | API | API 2 tra 1.000 mã một lần | Oracle chọn quét full C360 (đo trên 97.469 dòng), chậm dần khi C360 lớn |
 
 Chưa có cảnh báo gửi đi (email, chat): đối soát lệch hoặc DAG lỗi chỉ hiện trên giao diện Airflow. Container dừng không tự bật lại (compose không đặt `restart`), nên hiện phải kiểm tra bằng tay.
+
+Các điểm bổ sung ngày 31/12, chưa sửa. Dòng có dấu * là suy ra từ code, chưa thử.
+
+| Tầng | Khi nào xảy ra | Hậu quả | Hướng xử lý |
+|---|---|---|---|
+| API | C360 đang nạp lại (khoảng 23 phút ở 7,9 triệu công dân) | API không xem cờ `TAM_DUNG` nên tra mã nào cũng báo 404, như thể không có người đó; tìm theo tên trả danh sách rỗng | Đang nạp thì trả 503. Cần cấp thêm quyền đọc `C360_SYNC_CONTROL` cho user của API |
+| C360 | Nhiều người dùng chung một số định danh | API báo 409, nhưng `DQ_FLAGS` không có cờ cho ca này nên họ vẫn có thể được đếm là sạch hoàn toàn. Số đo sau Batch 05: 22.259 người dùng chung, trong đó 13.402 người đang tính là sạch | Thêm một chỉ tiêu thống kê số dùng chung trong đối soát, hoặc thêm cờ mới. Thêm cờ thì khi một người đổi số phải tính lại cả những người chung số |
+| Đối soát * | Nguồn thay đổi liên tục trong lúc đối soát | Mirror trễ theo CDC, C360 trễ thêm khoảng 1 phút, nên có thể báo `LECH` giả cả ở lần thử lại | Chạy lúc nguồn ít thay đổi (lịch hiện là 01:00), hoặc chỉ tính là lệch khi một mã lệch ở cả 2 lần so, như `MIRROR_NAP_BU` đang làm |
+| Full Load * | Nguồn có 2 dòng trùng (`MA_CD`, `MA_HO_GD`), kể cả 2 dòng cùng người đều trống mã hộ | Hỏng ở bước tạo Unique Index, lúc Mirror đã bị `TRUNCATE`. C360 giữ dữ liệu cũ, CDC và Near Real-time dừng; chạy lại vẫn hỏng | Đếm cặp khóa trùng ở nguồn trước khi `TRUNCATE`, có thì dừng và in ra các mã trùng |
+| API * | Có người gửi request rất lớn vào API 2, không cần key đúng | Body được đọc hết vào RAM trước khi kiểm key và giới hạn 1.000 mã; container chỉ có 256 MB nên có thể bị kill | Chặn theo kích thước trước khi đọc body, trả 413 |
+| API * | 4 kết nối Oracle cùng bị treo | Không đặt giới hạn thời gian chờ, nên mọi yêu cầu khác phải đợi, kể cả bước kiểm key và ghi Audit Log | Đặt `call_timeout` cho kết nối và giới hạn thời gian chờ lấy kết nối, quá hạn trả 503 |
+| Hạ tầng | Người ngoài tới được cổng 9092, 8083 hoặc 8085 của máy | Kafka, Kafka Connect và Kafka UI không có đăng nhập, cổng mở trên mọi địa chỉ của máy: đọc được dữ liệu, sửa hoặc xóa được connector. Trên máy ảo đang dựa vào tường lửa của cloud | Chỉ mở cổng trên `127.0.0.1`; dùng thật thì bật đăng nhập |
+| Hạ tầng | Tải lại image Kafka UI | Dùng tag `latest` nên có thể nhận bản khác với bản đã chạy thử | Ghi cố định phiên bản trong `docker-compose.yml` |
 
 ## 4. Giới hạn của việc kiểm thử
 - Dữ liệu, quy tắc và bài kiểm tra đều dựa trên cùng một cách hiểu đề. Khớp nhau chứng minh code làm đúng cách hiểu đó, chưa chứng minh đúng với dữ liệu thật.
