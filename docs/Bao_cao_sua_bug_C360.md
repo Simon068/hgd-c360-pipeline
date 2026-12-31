@@ -5,7 +5,7 @@ Mô tả đầy đủ từng bug, cách tái hiện và vị trí code: [Danh_sa
 ## Tóm tắt
 
 - Cả 26 bug đã sửa code hoặc tài liệu và thử đạt. Cột cuối ghi kết quả code cũ và code mới trên cùng bài thử.
-- Bài thử chạy trên cụm nhỏ khoảng 100 nghìn người. Thử hết các ca xong, đối soát cụm này đạt, 0 hồ sơ lỗi. Các ca của Airflow chạy trên Airflow thật nhưng Oracle, Kafka Connect giả. **Bản 7,9 triệu người chưa chạy code mới**, trừ phần sửa bug 13, 15, 16.
+- Bài thử chạy trên cụm nhỏ khoảng 100 nghìn người. Thử hết các ca xong, đối soát cụm này đạt, 0 hồ sơ lỗi. Các ca của Airflow chạy trên Airflow thật nhưng Oracle, Kafka Connect giả. Bản 7,9 triệu người đã chạy lại bằng code mới, hai lần đối soát đều đạt: [Batch 05](Bao_cao_kiem_thu_batch_05.md).
 - Phần lớn bug nằm ở tình huống bất thường: hỏng giữa chừng, chạy chồng nhau, dữ liệu trái quy ước. Các lượt chạy bình thường không lộ ra.
 - Bug chỉ được tính là xong khi code cũ hỏng, code mới đạt trên cùng một bài thử.
 
@@ -48,7 +48,7 @@ Mô tả đầy đủ từng bug, cách tái hiện và vị trí code: [Danh_sa
 | 8. DAG không nhận cấu hình connector mới | Connector đã có thì DAG chỉ dừng rồi bật lại | a. Xóa rồi tạo lại connector<br>b. **Dừng xong thì nạp lại cấu hình từ file** | Cách a dễ sót vị trí đọc cũ | Đạt trên Kafka Connect thật. Cũ: 5 mục cấu hình vẫn khác file. Mới: khớp file, Sink giữ đúng vị trí đọc |
 | 9. Một mã quá dài làm hỏng cả lô | Mã quá dài được gửi thẳng xuống Oracle, cả câu lệnh lỗi | a. Từ chối cả lô<br>b. **Báo 422 riêng cho mã đó** | Các mã đúng vẫn có kết quả; mức 50 ký tự giống API tra cứu một mã | Đạt qua HTTP. Cũ: cả lô lỗi 500. Mới: chỉ mã đó báo 422 |
 | 11. Quốc tịch viết thường bị coi là sai | Tra danh mục có phân biệt chữ hoa, chữ thường | **Đổi sang chữ hoa trước khi tra** | Cả 243 mã trong danh mục đều viết hoa | Đạt. Cũ: bỏ trống và gắn cờ sai. Mới: ra VN, không gắn cờ |
-| 14. Chữ trên dashboard sai | Quy tắc gắn cờ đổi ngày 30/12, ô để trống không còn bị gắn cờ, nhưng nhãn chưa đổi theo | **Sửa câu chữ và nhãn, giữ số liệu** | Số liệu đang đúng | Đạt. Nạp vào Superset riêng: nhãn mới hiện đúng, không còn câu cũ. Chưa mở xem bằng mắt |
+| 14. Chữ trên dashboard sai | Quy tắc gắn cờ đổi ngày 30/12, ô để trống không còn bị gắn cờ, nhưng nhãn chưa đổi theo | **Sửa câu chữ và nhãn, giữ số liệu** | Số liệu đang đúng | Đạt. Đã mở dashboard bản 7,9 triệu xem: nhãn mới hiện đúng, không còn câu cũ |
 | 16. Đối soát báo lệch giả | Đối soát đếm lúc C360 đang trống để nạp lại | a. Dời giờ chạy<br>b. **Đợi hai DAG kia xong rồi mới chạy** | Thời gian nạp thay đổi theo số người, giờ cố định không chắc | Đạt trên Airflow riêng; lượt 7,9 triệu sáng 31/12 đối soát đạt ngay lần đầu |
 | 24. Log Full Load ra cùng lúc | Python giữ log trong bộ nhớ | **Đặt `PYTHONUNBUFFERED=1`** | Bị ngắt giữa chừng vẫn còn log | Đạt. Ngắt giữa chừng: cũ mất hết log, mới còn |
 | 12, 26. Tài liệu không khớp code | Code đổi mà tài liệu chưa đổi theo | **Sửa tài liệu** | Code đang đúng | Đã đọc lại |
@@ -58,6 +58,7 @@ Mô tả đầy đủ từng bug, cách tái hiện và vị trí code: [Danh_sa
 - **Bug 1:** không ngăn được lúc lệch xảy ra, chỉ sửa lại được. Phải có người chạy lệnh sau khi đối soát báo lệch.
 - **Bug 2:** container Connect phải build image riêng. Mirror đang có dữ liệu thì phải chạy lại `c360_khoi_tao` để dòng cũ cũng mang giá trị `-`.
 - **Bug 5:** người vừa thêm đã bị loại đúng lúc đang nạp thì API thay đổi có thể báo "đã xóa" một mã mà bên nhận chưa có. Bên nhận không có gì để xóa nên vô hại.
+- **Bug 6 (hạn chế):** cách sửa chỉ chặn khi cả 23 cột đều không đổi. `MODIFY_DATE` là một trong 23 cột, nên nguồn chỉ cập nhật `MODIFY_DATE` thì C360 vẫn bị ghi lại. Thử 5.000 dòng: 4.881 người đổi `SYNC_DATE` và API thay đổi trả lại, dù 0 người đổi nội dung. Chưa sửa.
 - **Bug 19:** ca nạp hỏng và đã bật tay job thì đêm sau mất thêm một lần nạp C360.
 - **Bug 21:** `c360_khoi_tao` chậm thêm ít nhất 10 giây.
 
