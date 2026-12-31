@@ -25,3 +25,9 @@ TIM_KIEM_TOI_DA = 100
 TRANG_TOI_DA = 1000
 # Số kết nối Oracle tối đa của pool (máy RAM thấp)
 POOL_MAX = 4
+# Chờ kết nối rảnh trong pool, và chờ mỗi lần gọi Oracle. Quá hạn thì trả 503.
+# Câu chậm nhất đo được ở 7,9 triệu công dân: 0,5 giây (Batch 04).
+CHO_KET_NOI_GIAY = 5
+CHO_ORACLE_GIAY = 10
+# Kích thước request tối đa. Lô 1.000 mã, mỗi mã 50 ký tự, viết dạng \uXXXX cũng chỉ khoảng 300 KB
+BODY_TOI_DA = 512 * 1024

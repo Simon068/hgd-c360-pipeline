@@ -95,7 +95,15 @@ docker compose -f docker/docker-compose.yml --profile bi --profile api up -d --b
 - Dashboard: http://localhost:8088
 - API: http://localhost:8000/docs, gửi key ở header `X-API-Key`
 
-**Lưu ý:** tạm nghỉ thì dùng `docker stop` / `docker start`. `docker compose down` làm mất vị trí đọc CDC, phải chạy lại `c360_khoi_tao`.
+**Chạy trên máy ảo:** mọi cổng chỉ mở trên `127.0.0.1` của máy đó. Mở SSH tunnel từ máy cá nhân rồi vào các địa chỉ `localhost` như trên:
+
+```bash
+ssh -i <file_key> -N -L 8080:127.0.0.1:8080 -L 8088:127.0.0.1:8088 -L 8085:127.0.0.1:8085 -L 8000:127.0.0.1:8000 <user>@<dia_chi_may_ao>
+```
+
+Cần nối thẳng Oracle, Kafka hay Kafka Connect thì thêm `-L 1521:127.0.0.1:1521`, `-L 9092:127.0.0.1:9092`, `-L 8083:127.0.0.1:8083`.
+
+**Lưu ý:** container chết hoặc máy khởi động lại thì tự bật; muốn tắt hẳn thì `docker stop`. `docker compose down` giữ lại dữ liệu, `docker compose down -v` xóa hết (cả Oracle).
 
 ## Cấu trúc thư mục
 
