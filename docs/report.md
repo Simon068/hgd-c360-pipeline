@@ -48,7 +48,7 @@ Chưa có cảnh báo gửi đi (email, chat): đối soát lệch hoặc DAG l�
 - `TYPEID` viết thường hoặc thừa khoảng trắng được nhận ra là mã giảm (30/12).
 - Một hồ sơ hỏng làm hỏng cả lần Full Load C360: nay bỏ qua hồ sơ đó, chuyển sang `C360_QUEUE_LOI` (30/12).
 - API 4 không báo người đã rời C360: nay trả `THAO_TAC = D` (30/12).
-- Spark bị kill vì hết RAM khi container Airflow giới hạn 3 GB (gặp ở Batch 03): nay đặt 5 GB (31/12).
+- Spark bị kill vì hết RAM khi container Airflow giới hạn 3 GB (gặp ở Batch 03): nay đặt 8 GB (31/12).
 - Đối soát chạy chồng lúc C360 đang nạp lại báo `LECH` giả, DAG khởi tạo báo lỗi khi DAG danh mục đang chạy: nay các DAG đợi nhau (31/12).
 - Dashboard quá 60 giây ở 3 triệu dòng (gặp ở Batch 03): view BI nay đọc bảng tổng hợp; ở 7,9 triệu công dân biểu đồ chậm nhất 3,1 giây (30/12).
 - Source dừng khi nguồn chưa có thay đổi nào từ lúc tạo connector: bật lại thì mất mọi thay đổi trong lúc dừng, vẫn báo `RUNNING`. Đã thêm `heartbeat.interval.ms` và cho bước khởi tạo chờ snapshot xong hẳn (29/12).
