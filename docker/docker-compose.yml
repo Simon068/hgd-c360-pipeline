@@ -140,7 +140,7 @@ services:
   airflow:
     # Lập lịch job (Đề tuần 4): 1 container "airflow standalone" (scheduler, dag-processor,
     # api-server, triggerer), LocalExecutor, metadata SQLite trên volume.
-    # Task Full Load chạy Spark ngay trong container (~2 GB): máy ít RAM thì tắt Superset trước khi chạy
+    # Task Full Load chạy Spark ngay trong container (~2,2 GB): máy ít RAM thì tắt Superset trước khi chạy
     # DAG khởi tạo.
     profiles: ["airflow"]
     build: ./airflow
@@ -164,7 +164,7 @@ services:
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
       AIRFLOW__CORE__DEFAULT_TIMEZONE: Asia/Ho_Chi_Minh
       # LocalExecutor mở sẵn đủ số tiến trình này (mặc định 32) dù không có task: 32 tiến trình chiếm khoảng
-      # 1,6 GB, không còn chỗ cho Spark trong mem_limit 3 GB. 3 DAG của dự án chỉ chạy 1-2 task cùng lúc.
+      # 1,6 GB, không còn chỗ cho Spark. 3 DAG của dự án chỉ chạy 1-2 task cùng lúc.
       AIRFLOW__CORE__PARALLELISM: "4"
       # Code generator / jobs mount vào /opt/hgd; kết nối lấy từ đây, không mount docker/.env
       PYTHONPATH: /opt/hgd
@@ -183,7 +183,9 @@ services:
       - ./connect:/opt/hgd/docker/connect:ro
       - ../jars/ojdbc11.jar:/opt/hgd/jars/ojdbc11.jar:ro
       - airflow-home:/opt/airflow
-    mem_limit: 3g
+    # Airflow lúc rảnh 1,2 GB + Spark 2,2 GB (đo ở 7,9 triệu công dân) = 3,4 GB: 3 GB thì Spark bị kill giữa
+    # chừng, Mirror đã TRUNCATE. Batch 03 chạy đạt ở 5 GB.
+    mem_limit: 5g
 
 volumes:
   oracle-data:

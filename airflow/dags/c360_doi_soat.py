@@ -2,6 +2,7 @@
 
 Có chỉ tiêu LECH thì task lỗi và thử lại sau 5 phút: lệch do CDC / Near Real-time chưa kịp sẽ tự hết,
 lệch thật thì vẫn lỗi sau hết lượt thử. Luồng chưa được dựng lần nào thì bỏ qua.
+DAG khởi tạo / danh mục đang chạy thì đợi xong mới đối soát: C360 trống lúc đang nạp lại sẽ báo LECH giả.
 Kết quả từng lần ở DHUB.RECON_RUN / RECON_KET_QUA.
 """
 from datetime import timedelta
@@ -9,7 +10,7 @@ from datetime import timedelta
 import pendulum
 from airflow.sdk import DAG, Param, task
 
-from _c360 import da_khoi_tao, doc
+from _c360 import cho_xong, da_khoi_tao, doc
 from generator import db
 
 with DAG(
@@ -25,7 +26,9 @@ with DAG(
 ):
 
     @task
-    def doi_soat(params=None):
+    def doi_soat(params=None, ti=None):
+        # Đợi ngay trong task này để lần thử lại cũng đợi (có người bấm khởi tạo lúc đang đối soát)
+        cho_xong(ti, "c360_khoi_tao", "c360_danh_muc")
         # Đọc ID của chính lần gọi (CURRVAL của identity, cùng phiên): có người chạy tay
         # RECON_CHAY cùng lúc thì MAX(ID) có thể là lần của người khác
         with db.connect("dst") as conn, conn.cursor() as cur:

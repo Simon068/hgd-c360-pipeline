@@ -56,11 +56,23 @@ def da_khoi_tao():
     return da_nap
 
 
-@task
-def khong_chay_chong(dag_khac, ti=None):
-    """Khởi tạo và danh mục cùng TRUNCATE / nạp Mirror và tắt bật job NRT: không cho chạy chồng nhau."""
-    if ti.get_dr_count(dag_id=dag_khac, states=["queued", "running"]):
-        raise RuntimeError(f"DAG {dag_khac} dang chay, cho no xong roi chay lai")
+# 3 DAG không chạy chồng nhau: khởi tạo và danh mục cùng TRUNCATE / nạp bảng và tắt bật job Near Real-time,
+# đối soát chạy lúc bảng đang nạp dở thì báo LECH giả. Chỉ đợi theo 1 chiều để không có 2 DAG đợi lẫn nhau:
+#   c360_danh_muc  gặp khởi tạo             -> bỏ qua lượt này, không đợi
+#   c360_khoi_tao  gặp danh mục             -> đợi
+#   c360_doi_soat  gặp khởi tạo / danh mục  -> đợi
+def dang_chay(ti, dag_khac):
+    return ti.get_dr_count(dag_id=dag_khac, states=["queued", "running"]) > 0
+
+
+def cho_xong(ti, *dag_khac, timeout=5400):
+    """Đợi các DAG kia chạy xong. Lượt danh mục có nạp lại C360 lâu nhất đã đo: 38 phút (7,9 triệu người)."""
+    deadline = time.time() + timeout
+    while dang := [d for d in dag_khac if dang_chay(ti, d)]:
+        if time.time() > deadline:
+            raise RuntimeError(f"DAG {', '.join(dang)} van chay sau {timeout // 60} phut")
+        print(f"Doi DAG {', '.join(dang)} chay xong", flush=True)
+        time.sleep(30)
 
 
 @task

@@ -1,19 +1,19 @@
 """Dựng lại toàn luồng Nguồn -> Mirror -> C360 theo đúng thứ tự, chỉ chạy tay (Đề Phần 1 mục 3, tuần 4).
 
-không chạy chồng c360_danh_muc -> tắt job Near Real-time -> dừng Source rồi Sink -> Sink bỏ qua sự kiện
-cũ, Source đọc lại từ SCN S mới -> Full Load (SCN X >= S) -> bật Sink -> làm mới Map -> C360_FULL_LOAD
--> bật lại job Near Real-time (docs, Bước 4 và Bước 8)
+đợi c360_danh_muc chạy xong (nếu đang chạy) -> tắt job Near Real-time -> dừng Source rồi Sink -> Sink bỏ
+qua sự kiện cũ, Source đọc lại từ SCN S mới -> Full Load (SCN X >= S) -> bật Sink -> làm mới Map
+-> C360_FULL_LOAD -> bật lại job Near Real-time (docs, Bước 4 và Bước 8)
 
 Lỗi giữa chừng thì sửa rồi Clear từ task lỗi. source_doc_lai và full_load tự kiểm Sink đang dừng
 (full_load kiểm cả job Near Real-time đang tắt), nên Clear lẻ các task này sau khi DAG đã chạy xong
-sẽ bị chặn. Full Load chạy Spark ngay trong container: tắt Superset trước khi chạy.
+sẽ bị chặn. Full Load chạy Spark ngay trong container: máy ít RAM thì tắt Superset trước khi chạy.
 """
 from datetime import timedelta
 
 from airflow.sdk import DAG, Param, task
 
-from _c360 import (QUEUE_TRIGGER, SINK, SOURCE, bat_near_real_time, doc, khong_chay_chong, lam_moi_map,
-                   nap_c360, nrt_dang_tat, tat_near_real_time)
+from _c360 import (QUEUE_TRIGGER, SINK, SOURCE, bat_near_real_time, cho_xong, doc, lam_moi_map, nap_c360,
+                   nrt_dang_tat, tat_near_real_time)
 from jobs import cdc_connectors as cdc
 
 
@@ -35,6 +35,10 @@ with DAG(
                              description="So phan Spark doc / ghi cung luc (RAM tang theo so nay)")},
     tags=["c360"],
 ):
+
+    @task
+    def khong_chay_chong(ti=None):
+        cho_xong(ti, "c360_danh_muc")
 
     @task
     def dung_connector():
@@ -77,5 +81,5 @@ with DAG(
         if not cdc.resume(SINK):
             raise RuntimeError(f"{SINK} khong RUNNING")
 
-    (khong_chay_chong("c360_danh_muc") >> tat_near_real_time() >> dung_connector() >> source_doc_lai()
+    (khong_chay_chong() >> tat_near_real_time() >> dung_connector() >> source_doc_lai()
      >> full_load() >> bat_sink() >> lam_moi_map() >> nap_c360() >> bat_near_real_time())
